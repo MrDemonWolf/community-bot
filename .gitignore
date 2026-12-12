@@ -7,12 +7,17 @@ node_modules
 dist
 build
 *.tsbuildinfo
-
-# Generated files
-apps/web/src/routeTree.gen.ts
+.next
+apps/docs/out
+apps/web/out
+packages/api/out
+*.lcov
+packages/api/report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Environment variables
 .env
+.env.*
+!.env.example
 .env*.local
 
 # IDEs and editors
@@ -30,6 +35,7 @@ apps/web/src/routeTree.gen.ts
 # Logs
 logs
 *.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -38,12 +44,10 @@ lerna-debug.log*
 
 # Turbo
 .turbo
-.nx
-
-# Better-T-Stack
-.alchemy
 
 # Testing
+test-results
+playwright-report
 coverage
 .nyc_output
 

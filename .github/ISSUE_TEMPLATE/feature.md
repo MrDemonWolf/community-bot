@@ -9,8 +9,8 @@ labels: [feature]
 
 ## Proposed solution
 
-## Phase fit
+## Affected platforms
 
-<!-- Which phase in PLAN.md does this belong to? -->
+<!-- Twitch, Discord, dashboard or docs -->
 
 ## Out of scope

@@ -1,16 +1,10 @@
-import { protectedProcedure, publicProcedure, router } from "../index";
+import { router } from "../index";
 import { settingsRouter } from "./settings";
+import { accessRouter } from "./access";
+import { featuresRouter } from "./features";
+import { rewardsRouter } from "./rewards";
+import { profileRouter } from "./profile";
+import { twitchChatRouter } from "./twitch-chat";
 
-export const appRouter = router({
-  healthCheck: publicProcedure.query(() => {
-    return "OK";
-  }),
-  privateData: protectedProcedure.query(({ ctx }) => {
-    return {
-      message: "This is private",
-      user: ctx.session.user,
-    };
-  }),
-  settings: settingsRouter,
-});
+export const appRouter = router({ settings: settingsRouter, access: accessRouter, features: featuresRouter, rewards: rewardsRouter, profile: profileRouter, twitchChat: twitchChatRouter });
 export type AppRouter = typeof appRouter;

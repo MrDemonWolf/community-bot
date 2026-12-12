@@ -1,0 +1,44 @@
+.settings-panels { min-width: 0; max-width: 960px; }
+.settings-panel { min-width: 0; }
+/* Inactive forms stay mounted to preserve drafts, but must not expose controls or affect layout. */
+.settings-panel[hidden] { display: none; }
+.settings-picker { display: none; }
+.sidebar nav.settings-submenu { margin-left: 31px; }
+.sidebar nav.settings-submenu a { min-height: 44px; padding: 8px 12px; font-size: 13px; font-weight: 450; }
+.sidebar nav.settings-submenu a[aria-current="location"] { color: var(--link); background: var(--selection); font-weight: 600; }
+@media (width < 1024px) {
+  .settings-picker { display: grid; max-width: 400px; margin-bottom: 20px; }
+}
+
+.preference-fields { display: grid; gap: 18px; }
+.preference-fields .field { align-content: start; }
+.preference-fields .checkbox { padding-top: 16px; border-top: 1px solid var(--line); font-weight: 600; }
+.preference-fields .checkbox small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+@media (min-width: 1000px) {
+  .preference-fields .field { grid-template-columns: minmax(150px, 32%) minmax(0, 1fr); align-items: baseline; column-gap: 24px; }
+  .preference-fields .field small { grid-column: 2; }
+  .preference-fields .field + .field { border-top: 1px solid var(--line); padding-top: 18px; }
+  .preference-fields .checkbox { padding-left: calc(32% + 24px); }
+  .preference-fields ~ .form-footer { justify-content: flex-end; }
+}
+
+.role-checks { display: flex; flex-wrap: wrap; gap: 0 36px; margin-block: 12px; }
+.optional-settings { border-block: 1px solid var(--line); }
+.optional-settings summary { cursor: pointer; color: var(--link); font-weight: 600; font-size: 14px; padding-block: 14px; }
+.optional-settings > :last-child { margin-bottom: 16px; }
+.reward-connection, .reward-queue { margin-bottom: 20px; }
+.reward-connection .panel-header, .reward-queue .panel-header { margin-bottom: 8px; align-items: center; }
+.reward-connection h2, .reward-queue h2 { margin: 0; }
+.reward-connection p { margin: 0 0 18px; }
+.reward-queue article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+.reward-queue article:last-child { padding-bottom: 0; }
+.reward-queue article > div:first-child { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.reward-queue article p { margin: 4px 0 0; }

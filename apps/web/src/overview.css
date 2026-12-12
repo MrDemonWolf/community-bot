@@ -1,0 +1,95 @@
+.overview-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.connections, .workspace-tools, .command-reference {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.connections-heading, .workspace-tools h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.connections-heading h2, .workspace-tools h2 { margin: 0; font-size: 16px; }
+.connections-heading h2 { flex-shrink: 0; }
+.connections-heading p { margin: 0; font-size: 12px; text-align: right; }
+.connections .connection-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "identity actions" "body actions";
+  gap: 0 16px;
+  align-items: center;
+  padding: 22px;
+}
+.connection-card + .connection-card { border-top: 1px solid var(--line); }
+.connection-summary { grid-area: identity; display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.connection-identity { min-width: 0; }
+.connection-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.connection-title h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.connection-title .status { max-width: 100%; white-space: normal; }
+.connection-identity p, .connection-desired, .connection-freshness { margin: 5px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.connection-body { grid-area: body; min-width: 0; padding-left: 54px; }
+.connection-summary:has(.connection-identity p) { margin-bottom: 6px; }
+.connection-summary:not(:has(.connection-identity p)) .service-icon { margin-bottom: -12px; }
+.connection-body .service-detail { margin: 0; font-size: 14px; }
+.connections .connection-actions { grid-area: actions; justify-content: flex-end; max-width: 230px; margin: 0; padding: 0; }
+.connection-stream { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.connection-stream .stream-title { margin: 0; color: var(--ink); font-size: 13px; }
+.workspace-tools { padding-bottom: 8px; }
+.workspace-tools h2 { margin-bottom: 8px; }
+.workspace-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-inline: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.workspace-tool svg { color: var(--muted); flex-shrink: 0; }
+.workspace-tool svg:last-child { margin-left: auto; }
+.workspace-tool:hover, .workspace-tool:focus-visible { background: var(--surface-subtle); color: var(--link); }
+.command-reference summary { display: flex; align-items: center; gap: 12px; padding: 16px 22px; cursor: pointer; font-weight: 600; border-radius: inherit; }
+.command-reference summary::-webkit-details-marker { display: none; }
+.command-reference summary svg { flex-shrink: 0; color: var(--muted); }
+.command-reference summary svg:last-child { margin-left: auto; }
+.command-reference[open] summary svg:last-child { transform: rotate(180deg); }
+.command-reference summary .subtle { font-weight: 400; }
+.command-reference-content { padding: 8px 22px 12px; }
+.command-reference-content > p { margin-bottom: 12px; font-size: 14px; }
+.command-reference-content a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.command-reference .command-list td { vertical-align: top; }
+@media (min-width: 1200px) {
+  .overview-layout:has(.workspace-tools) { grid-template-columns: minmax(0,1fr) minmax(256px, 26%); }
+  .workspace-tools { grid-area: 1 / 2 / 3 / 3; }
+}
+@media (max-width: 1199px) {
+  .workspace-tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .workspace-tools h2 { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .connections .connection-card { grid-template-columns: minmax(0,1fr); grid-template-areas: "identity" "body" "actions"; padding: 16px; }
+  .connections-heading, .workspace-tools h2, .command-reference summary { padding: 14px 16px; }
+  .connections .connection-actions { margin: 12px 0 0 54px; max-width: none; justify-content: flex-start; }
+  .overview-layout { gap: 14px; }
+}
+@media (min-width: 701px) and (max-height: 500px) {
+  .connections-heading { padding: 10px 16px; }
+  .connections .connection-card { padding: 12px 16px; }
+}
+@media (max-width: 540px) {
+  .workspace-tools { display: block; }
+  .command-reference summary .subtle { display: none; }
+  .command-reference-content { padding-inline: 16px; }
+}
