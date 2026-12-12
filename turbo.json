@@ -19,6 +19,7 @@
     "build": {
       "dependsOn": ["^build"],
       "env": [
+        "GITHUB_ACTIONS",
         "NODE_ENV",
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",
@@ -27,7 +28,7 @@
         "SOURCE_COMMIT"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", "out/**", ".next/**", "!.next/cache/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]

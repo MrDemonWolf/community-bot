@@ -114,7 +114,10 @@ test("anonymous pages and production login stay protected", async ({ page, reque
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
   const footer = page.getByRole("contentinfo");
-  await expect(footer.getByText("Community Bot by MrDemonWolf, Inc.", { exact: true })).toBeVisible();
+  await expect(page.getByText("by MrDemonWolf, Inc.", { exact: true })).toBeVisible();
+  await expect(page.locator('meta[name="publisher"]')).toHaveAttribute("content", "MrDemonWolf, Inc.");
+  await expect(footer.getByText(`Community Bot · © ${new Date().getUTCFullYear()} MrDemonWolf, Inc.`, { exact: true })).toBeVisible();
+  await expect(footer.getByRole("link", { name: "MrDemonWolf, Inc.", exact: true })).toHaveAttribute("href", "https://www.mrdemonwolf.com");
   const revision = process.env.E2E_EXPECTED_REVISION;
   expect(revision).toMatch(/^[0-9a-f]{40}$/);
   await expect(footer.getByRole("link", { name: /^Build [0-9a-f]{7}$/ })).toHaveAttribute("href", `https://github.com/MrDemonWolf/community-bot/commit/${revision}`);
@@ -153,23 +156,49 @@ test("creator completes setup, saves private configuration and controls features
   });
   await login(page);
   const desktopNav = page.getByRole("navigation", { name: "Main navigation", exact: true });
+  await expect(desktopNav).toBeVisible();
+  await expect(page.locator(".mobile-tabs")).toBeHidden();
+  await expect(page.locator(".connection-card .status")).toHaveText(["Setup needed", "Setup needed"]);
   await expect(page.getByLabel("Bot display name")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save Discord credentials" })).toHaveCount(0);
   await expect(desktopNav.getByRole("link", { name: "Public channel", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Review redemptions" }).click();
+  await page.getByRole("button", { name: "Enable reward connection" }).click();
+  await expect(page.getByRole("link", { name: "Set up Twitch" })).toHaveAttribute("href", "/dashboard/settings#twitch-connection");
+  await expect(page.getByRole("link", { name: "Authorize rewards on Twitch" })).toHaveCount(0);
+  await expect(page.locator('input[name="title"]')).toBeDisabled();
+  await page.getByRole("button", { name: "Disable reward connection" }).click();
+  await expect(page.getByText("Connection disabled", { exact: true })).toBeVisible();
   await desktopNav.getByRole("link", { name: "Guided setup" }).click();
   await expect(page.getByRole("heading", { name: "One step at a time." })).toBeVisible();
+  const nameSource = page.getByLabel("Bot name source");
+  await expect(nameSource).toHaveValue("auto");
+  await expect(page.getByLabel("Bot display name")).toHaveCount(0);
+  await nameSource.selectOption("custom");
   await page.getByLabel("Bot display name").fill("WolfAide E2E");
   await page.getByLabel("Command prefix").fill("bad x");
-  await page.getByRole("button", { name: "Save preferences" }).click();
+  await page.getByRole("button", { name: "Save and continue to Discord" }).click();
   const preferenceError = page.locator("form").filter({ has: page.getByLabel("Command prefix") }).getByRole("alert");
   await expect(preferenceError).toContainText("Use 1–5 characters with no spaces.");
   await expect(preferenceError).not.toContainText("invalid_format");
+  await expect(page.getByLabel("Command prefix")).toBeFocused();
+  await expect(page.getByLabel("Command prefix")).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Command prefix").fill("!");
+  await expect(preferenceError).toHaveCount(0);
   await page.getByLabel("Public channel description").fill("A disposable community fixture.");
-  await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByRole("status")).toContainText("preferences are up to date");
-  await page.getByRole("button", { name: "Next: Discord" }).click();
+  await page.getByRole("button", { name: "Save and continue to Discord" }).click();
   await expect(page.getByRole("heading", { name: "Bring your Discord bot" })).toBeVisible();
+  await expect(page.locator(".steps")).toBeFocused();
+  await page.getByRole("button", { name: "← Back", exact: true }).click();
+  await expect(nameSource).toHaveValue("custom");
+  await expect(page.getByLabel("Bot display name")).toHaveValue("WolfAide E2E");
+  await expect(page.getByLabel("Public channel description")).toHaveValue("A disposable community fixture.");
+  await page.getByRole("button", { name: "Save and continue to Discord" }).click();
+  const customizePresence = page.getByText("Customize Discord presence", { exact: true });
+  await expect(page.getByRole("button", { name: "Save Discord presence" })).toBeHidden();
+  await customizePresence.press("Enter");
+  await expect(page.getByRole("button", { name: "Save Discord presence" })).toBeVisible();
+  await customizePresence.press("Space");
   await page.getByLabel("Application ID", { exact: true }).fill("invalid");
   await page.getByLabel("Server ID").fill("127607669103001600");
   await page.getByLabel("Bot token").fill("e2e-disposable-token-never-used-for-login");
@@ -180,7 +209,7 @@ test("creator completes setup, saves private configuration and controls features
   await expect(page.getByLabel("Bot token")).toHaveValue("");
   await expect(page.getByLabel("Discord application client secret", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Application ID", { exact: true })).toHaveValue("invalid");
-  await page.getByRole("button", { name: "Next: Twitch" }).click();
+  await page.getByRole("button", { name: "Skip Discord" }).click();
   const secret = "e2e-disposable-twitch-client-secret";
   await page.getByLabel("Twitch client ID", { exact: true }).fill("e2etestclient1234567890");
   await page.getByLabel("Twitch client secret", { exact: true }).fill(secret);
@@ -202,6 +231,8 @@ test("creator completes setup, saves private configuration and controls features
   await page.getByRole("button", { name: "Open my dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Continue setup/ })).toHaveCount(0);
+  await expect(page.locator(".sidebar .shell-brand small")).toHaveText("WolfAide E2E");
   await snapshot(page, info, "creator-dashboard");
   let releaseFeatures!: () => void;
   const featuresGate = new Promise<void>((resolve) => { releaseFeatures = resolve; });
@@ -226,17 +257,24 @@ test("creator completes setup, saves private configuration and controls features
     await Promise.all(featuresHandlers);
     await page.unrouteAll({ behavior: "wait" });
   }
-  const presence = page.locator("section").filter({ has: page.getByRole("heading", { name: "Discord presence", exact: true }) });
+  const presence = page.getByRole("region", { name: "Discord", exact: true });
+  const presenceSwitch = presence.getByRole("switch", { name: "Discord presence" });
+  await expect(presenceSwitch).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Twitch · Uptime commands" })).toBeChecked();
   await expect(presence.getByRole("link", { name: "Edit Discord presence" })).toHaveAttribute("href", "/dashboard/settings#discord-presence");
-  await presence.getByRole("button", { name: "Disable feature" }).click();
-  await expect(presence.getByRole("button", { name: "Enable feature" })).toBeVisible();
-  await presence.getByRole("button", { name: "Enable feature" }).click();
-  await expect(presence.getByRole("button", { name: "Disable feature" })).toBeVisible();
+  await presenceSwitch.click();
+  await expect(presenceSwitch).not.toBeChecked();
+  await expect(presenceSwitch).toBeEnabled();
+  await presenceSwitch.press("Space");
+  await expect(presenceSwitch).toBeChecked();
+  await expect(presenceSwitch).toBeEnabled();
+  await expect(page.getByRole("switch", { name: "Twitch · Channel Point redeems" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Set up channel points" })).toHaveAttribute("href", "/dashboard/rewards");
   await snapshot(page, info, "desktop-features");
   let mutationAttempts = 0;
   page.on("request", (request) => { if (request.url().includes("features.update") && request.method() === "POST") mutationAttempts++; });
   await context.setOffline(true);
-  await presence.getByRole("button", { name: "Disable feature" }).click();
+  await presenceSwitch.click();
   await expect(page.getByRole("alert").filter({ hasText: /fetch|network/i })).toBeVisible();
   const offlineBanner = page.getByRole("status").filter({ hasText: "You’re offline." });
   await expect(offlineBanner).toBeVisible();
@@ -258,10 +296,17 @@ test("creator completes setup, saves private configuration and controls features
   await expect(offlineBanner).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--offline-banner-height"))).toBe("");
   await expect.poll(async () => (await page.locator(".sidebar").boundingBox())?.y).toBe(0);
-  await expect(presence.getByRole("button", { name: "Disable feature" })).toBeVisible();
+  await expect(presenceSwitch).toBeChecked();
   expect(mutationAttempts).toBe(1);
   await desktopNav.getByRole("link", { name: "Staff access", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /The right tools/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff access", exact: true })).toBeVisible();
+  const leadRoles = page.getByText(/^Twitch lead moderators \(/);
+  const leadIds = page.getByLabel("Twitch user IDs");
+  await expect(leadIds).toBeHidden();
+  await leadRoles.press("Enter");
+  await expect(leadIds).toBeVisible();
+  await leadRoles.press("Space");
+  await expect(leadIds).toBeHidden();
   await page.getByLabel("Where the role comes from").selectOption("twitch");
   await page.getByRole("combobox", { name: /^Existing role/ }).selectOption("vip");
   await expect(page.getByLabel("Dashboard role")).toHaveValue("vip");
@@ -271,15 +316,17 @@ test("creator completes setup, saves private configuration and controls features
   await expect(page.getByText("Twitch starter mappings saved.", { exact: false })).toBeVisible();
   expect(await page.getByRole("button", { name: "Remove mapping" }).count()).toBe(4);
   await desktopNav.getByRole("link", { name: "Channel points", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Create reward", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create reward", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enable reward connection" })).toBeEnabled();
   await snapshot(page, info, "channel-points-needs-authorization");
   await expect(page.getByText("Connection disabled", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh from Twitch" })).toHaveCount(0);
   await page.getByRole("button", { name: "Enable reward connection" }).click();
   await expect(page.getByText("Creator setup needed", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Authorize rewards on Twitch" })).toBeVisible();
   const authorize = await context.request.get("/api/twitch/connect/broadcaster", { maxRedirects: 0 });
   expect(new URL(authorize.headers().location!).searchParams.get("scope")).toContain("channel:manage:redemptions");
-  await expect(page.getByRole("button", { name: "Create reward", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create reward", exact: true })).toHaveCount(0);
   await expect(page.getByText("Authorized & eligible", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Disable reward connection" }).click();
   await desktopNav.getByRole("link", { name: "Settings", exact: true }).click();
@@ -401,6 +448,163 @@ test("creator completes setup, saves private configuration and controls features
   expect(runtimeErrors).toEqual([]);
 });
 
+async function channelVisibility(context: BrowserContext) {
+  const settingsResponse = await context.request.get("/api/trpc/settings.get");
+  expect(settingsResponse.ok()).toBeTruthy();
+  const original = (await settingsResponse.json()).result.data as { botNameSource: string; botName: string; commandPrefix: string; publicDescription: string; publicPageEnabled: boolean };
+  expect(typeof original.botName).toBe("string");
+  const updateVisibility = async (enabled: boolean) => {
+    const response = await context.request.post("/api/trpc/settings.updateCore", {
+      headers: { Origin: process.env.E2E_BASE_URL ?? "http://localhost:3001" },
+      data: { botNameSource: original.botNameSource, ...(original.botNameSource === "custom" ? { botName: original.botName } : {}), commandPrefix: original.commandPrefix, publicDescription: original.publicDescription, publicPageEnabled: enabled },
+    });
+    expect(response.ok()).toBeTruthy();
+  };
+  return { prefix: original.commandPrefix, original: original.publicPageEnabled, update: updateVisibility };
+}
+
+test("mobile setup and desktop manage Twitch commands and timers without exposing private text", async ({ page, context, request }, info) => {
+  await login(page);
+  const visibility = await channelVisibility(context);
+  const command = "schedule" + crypto.randomUUID().replaceAll("-", "").slice(0, 24);
+  const trigger = visibility.prefix + command;
+  const timer = "Stretch break " + command;
+  const message = "Testing a private draft on the local workspace.";
+  const dialog = page.getByRole("dialog");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const section = (name: string) => page.getByRole("navigation", { name: "Feature sections" }).getByRole("link", { name });
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const remove = async (name: string, kind: string) => {
+    await button("Delete " + name).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("article", { name })).toBeVisible();
+    await button("Delete " + name).click();
+    await dialog.getByRole("button", { name: "Delete " + kind }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("article", { name })).toHaveCount(0);
+  };
+  await page.goto("/dashboard/features");
+  await section("Commands").click();
+  await expect(section("Commands")).toHaveAttribute("aria-current", "page");
+  await button("Add command").press("Enter");
+  const name = dialog.getByLabel("Command name", { exact: true });
+  await expect(name).toBeFocused();
+  await name.press("Shift+Tab");
+  await expect(button("Save command")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("Add command")).toBeFocused();
+  await button("Add command").click();
+  await name.fill("uptime");
+  await dialog.getByLabel("Reply", { exact: true }).fill(message);
+  await button("Save command").click();
+  await expect(dialog.getByRole("alert")).toContainText("built-in");
+  await expect(name).toBeFocused();
+  await name.fill(trigger.toUpperCase());
+  await expect(dialog.getByLabel("Enabled")).not.toBeChecked();
+  await button("Save command").click();
+  await expect(page.getByRole("status").filter({ hasText: "saved and paused" })).toBeVisible();
+  const on = page.getByRole("switch", { name: trigger, exact: true });
+  await expect(on).not.toBeChecked();
+  await button("Add command").click();
+  await name.fill(command);
+  await dialog.getByLabel("Reply", { exact: true }).fill(message);
+  await button("Save command").click();
+  await expect(dialog.getByRole("alert")).toContainText("already uses");
+  await expect(dialog.getByLabel("Reply", { exact: true })).toHaveValue(message);
+  await button("Cancel").click();
+  await on.click();
+  await expect(on).toBeChecked();
+  await page.reload();
+  await expect(on).toBeChecked();
+  await button("Edit " + trigger).click();
+  await dialog.getByLabel("Reply", { exact: true }).fill(message + " Edited.");
+  await button("Save command").click();
+  await expect(page.getByRole("article", { name: trigger })).toContainText("Edited.");
+  await fits();
+  await snapshot(page, info, "custom-command", false);
+  await section("Timers").click();
+  await button("Add timer").click();
+  await dialog.getByLabel("Timer name", { exact: true }).fill(timer);
+  const minutes = dialog.getByLabel("Interval in minutes", { exact: true });
+  await minutes.fill("0");
+  await dialog.getByLabel("Chat message", { exact: true }).fill("Time for a quick stretch.");
+  await dialog.getByLabel("Enabled").check();
+  await button("Save timer").click();
+  await expect(minutes).toBeFocused();
+  await minutes.fill("15");
+  await snapshot(page, info, "add-timer", false);
+  await button("Save timer").click();
+  await expect(page.getByRole("article", { name: timer })).toContainText("Every 15 minutes");
+  await page.reload();
+  await expect(page.getByRole("switch", { name: timer })).toBeChecked();
+  await fits();
+  await page.goto("/dashboard");
+  await page.locator(".command-reference summary").click();
+  await expect(page.getByText(trigger, { exact: true })).toBeVisible();
+  await expect(page.getByText("/" + command, { exact: true })).toHaveCount(0);
+  try {
+    await visibility.update(true);
+    const publicResponse = await request.get("/channel");
+    expect(publicResponse.status()).toBe(200);
+    const html = await publicResponse.text();
+    expect(html).toContain(trigger);
+    expect(html).not.toContain(message);
+    expect(html).not.toContain(timer);
+    await page.goto("/channel");
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.getByRole("searchbox").fill(command);
+    await expect(button("Copy " + trigger)).toBeVisible();
+    await fits();
+    await page.goto("/dashboard/features?tab=timers");
+    await remove(timer, "timer");
+    await section("Commands").click();
+    await on.click();
+    await expect(on).not.toBeChecked();
+    expect(await (await request.get("/channel")).text()).not.toContain(trigger);
+    await remove(trigger, "command");
+  } finally {
+    await visibility.update(visibility.original);
+  }
+});
+
+test("reward queue shows requests first and explains unavailable actions", async ({ page }, info) => {
+  await login(page);
+  await page.route(/\/api\/trpc\/.*rewards\.get/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const procedures = new URL(route.request().url()).pathname.split("/").pop()!.split(",");
+    const row = Array.isArray(json) ? json[procedures.indexOf("rewards.get")] : json;
+    Object.assign(row.result.data, {
+      enabled: true, authorized: true, eligible: true, configured: true, twitchAppConfigured: true, reason: "",
+      rewards: ["Hydrate", "Song request"].map((title, i) => ({
+        rewardId: String(i), title, prompt: "", cost: 100, isEnabled: true, isManaged: i === 0,
+        autoFulfill: false, userInputRequired: false, chatResponse: null,
+      })),
+      redemptions: ["0", "1", "0", "2"].map((rewardId, i) => ({
+        rewardId, redemptionId: String(i), userLogin: `viewer${i}`, input: "", status: "pending",
+        actionState: i === 2 ? "processing" : "pending", receivedAt: "2026-12-11T17:00:00Z",
+      })),
+    });
+    await route.fulfill({ response, json });
+  });
+  await page.goto("/dashboard/rewards");
+  const queue = page.getByRole("region", { name: "Redemption queue" });
+  await expect(queue.getByText("4 pending")).toBeVisible();
+  const requests = queue.getByRole("article");
+  await expect(requests.nth(0).getByRole("button", { name: "Mark fulfilled" })).toBeEnabled();
+  await expect(requests.nth(1)).toContainText("app that created");
+  await expect(requests.nth(2)).toContainText("already being processed");
+  await expect(requests.nth(3)).toContainText("Refresh from Twitch");
+  await expect(queue.locator("button:disabled")).toHaveCount(6);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const form = page.getByRole("heading", { name: "Create a reward" });
+    expect((await queue.boundingBox())!.y).toBeLessThan((await form.boundingBox())!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await snapshot(page, info, `simulated-queue-${width}`, false);
+  }
+});
+
 test("appearance follows the system and remembers explicit themes without runtime errors", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -418,6 +622,7 @@ test("appearance follows the system and remembers explicit themes without runtim
   await expect(appearance.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
   const sectionNav = page.locator(".sidebar").getByRole("navigation", { name: "Settings sections", exact: true });
   await selectSettings(page, "preferences", "Preferences");
+  await page.getByLabel("Bot name source").selectOption("custom");
   const nameInput = page.getByLabel("Bot display name"), originalName = await nameInput.inputValue();
   await nameInput.fill("Unsaved theme navigation check");
   await selectSettings(page, "appearance", "Appearance");
@@ -460,6 +665,9 @@ test("appearance follows the system and remembers explicit themes without runtim
       await readableText(page.getByRole("heading", { name: title!, exact: true }));
       await readableText(page.locator(path === "/dashboard" ? ".connection-body .service-detail" : ".panel p").first());
       await readableText(page.locator(".sidebar a[aria-current='page']"));
+      const background = await page.locator("body").evaluate((element) => getComputedStyle(element).backgroundColor);
+      await expect(page.locator(".sidebar")).toHaveCSS("background-color", background);
+      await expect(page.locator(".sidebar")).toHaveCSS("border-right-width", "0px");
       if (path === "/dashboard") {
         await readableText(page.locator(".connection-card .status").first());
         const action = page.locator(".connection-actions .button").first();
@@ -573,6 +781,8 @@ test("mobile setup, feature, access and reward pages remain usable", async ({ pa
     await expect(navigation.getByRole("heading", { name: "Your community roles" })).toBeVisible();
     await expect(navigation.getByText("Creator · Full access to this workspace.", { exact: true })).toBeVisible();
     await expect(navigation.getByRole("link", { name: "Link Twitch", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Set up Discord", exact: true })).toHaveAttribute("href", "/dashboard/settings#discord-connection");
+    await expect(navigation.getByRole("link", { name: "Link Discord", exact: true })).toHaveCount(0);
     const mobileTheme = navigation.getByRole("combobox", { name: /^Color theme/ });
     await navigation.emulateMedia({ colorScheme: "dark" });
     await expect(navigation.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -613,7 +823,7 @@ test("mobile setup, feature, access and reward pages remain usable", async ({ pa
     for (const [step, heading] of [["workspace", "A home for your community"], ["discord", "Bring your Discord bot"], ["twitch", "Meet your Twitch accounts"]]) {
       await expect(navigation.getByRole("heading", { name: heading!, exact: true })).toBeVisible();
       await snapshot(navigation, info, `gallery-dark-mobile-setup-${step}`);
-      if (step !== "twitch") await navigation.getByRole("button", { name: step === "workspace" ? "Next: Discord →" : "Next: Twitch →", exact: true }).click();
+      if (step !== "twitch") await navigation.getByRole("button", { name: step === "workspace" ? "Save and continue to Discord →" : "Skip Discord →", exact: true }).click();
     }
     await mobileTheme.selectOption("light");
     await navigation.emulateMedia({ colorScheme: "dark" });
@@ -697,8 +907,13 @@ test("mobile setup, feature, access and reward pages remain usable", async ({ pa
         }
         if (path === "/dashboard/settings" && width === 390) {
           const footer = screen.getByRole("contentinfo");
-          for (const control of [footer.getByRole("link", { name: "Terms of Service", exact: true }), footer.getByRole("button", { name: "Cookie information", exact: true })]) {
+          for (const control of [
+            footer.getByRole("link", { name: "MrDemonWolf, Inc.", exact: true }),
+            footer.getByRole("link", { name: "Terms of Service", exact: true }),
+            footer.getByRole("button", { name: "Cookie information", exact: true }),
+          ]) {
             await control.evaluate((element) => element.scrollIntoView({ block: "center" }));
+            expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
             await expect.poll(async () => {
               const box = await control.boundingBox(), bar = await tabs.boundingBox();
               return Boolean(box && bar && box.y >= 0 && box.y + box.height <= bar.y + 1);
@@ -712,6 +927,56 @@ test("mobile setup, feature, access and reward pages remain usable", async ({ pa
       }
     }
   }
+});
+
+test("mobile setup navigation keeps settings drafts through rotation and desktop resizing", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await login(page);
+  const tabs = page.getByRole("navigation", { name: "Primary navigation" });
+  const more = tabs.getByRole("button", { name: "More" });
+  const menu = page.getByRole("dialog", { name: "More" });
+  const openMenu = () => info.project.name === "mobile-webkit" ? more.tap() : more.click();
+  await openMenu();
+  await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(tabs).toBeVisible();
+  const twitch = page.getByRole("region", { name: "Twitch connection" }).locator(".connection-summary");
+  await expect(twitch).toBeVisible();
+  const summary = (await twitch.boundingBox())!;
+  expect(summary.y + summary.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
+  await snapshot(page, info, "landscape-overview", false);
+  await openMenu();
+  await menu.getByRole("link", { name: "Settings", exact: true }).click();
+  const picker = page.getByRole("combobox", { name: "Settings section" });
+  await picker.selectOption("preferences");
+  const source = page.getByLabel("Bot name source");
+  await source.selectOption("custom");
+  for (const control of [picker, source]) {
+    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  const name = page.getByLabel("Bot display name");
+  await name.fill("Unsaved rotation check");
+  for (const width of [390, 768, 1023]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(picker).toHaveValue("preferences");
+    await expect(more).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await openMenu();
+  await expect(menu).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await expect(menu).toBeHidden();
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  await expect(tabs).toBeHidden();
+  await expect(picker).toBeHidden();
+  const sidebar = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(sidebar.getByRole("link", { name: "Preferences" })).toHaveAttribute("aria-current", "location");
+  await expect(sidebar.getByRole("link", { name: "My accounts" })).toBeInViewport({ ratio: 1 });
+  await expect(name).toHaveValue("Unsaved rotation check");
 });
 
 test("production PWA installs offline shell while private API stays network-only", async ({ page, context, request }, info) => {
@@ -769,17 +1034,7 @@ test("dark page gallery preserves public visibility and previews every dashboard
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await page.getByRole("combobox", { name: /^Color theme/ }).selectOption("dark");
-  const settingsResponse = await context.request.get("/api/trpc/settings.get");
-  expect(settingsResponse.ok()).toBeTruthy();
-  const original = (await settingsResponse.json()).result.data as { botName: string; commandPrefix: string; publicDescription: string; publicPageEnabled: boolean };
-  expect(typeof original.botName).toBe("string");
-  const updateVisibility = async (enabled: boolean) => {
-    const response = await context.request.post("/api/trpc/settings.updateCore", {
-      headers: { Origin: process.env.E2E_BASE_URL ?? "http://localhost:3001" },
-      data: { botName: original.botName, commandPrefix: original.commandPrefix, publicDescription: original.publicDescription, publicPageEnabled: enabled },
-    });
-    expect(response.ok()).toBeTruthy();
-  };
+  const visibility = await channelVisibility(context);
   const publicContext = await browser.newContext({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001", colorScheme: "dark" });
   await blockExternalTraffic(publicContext);
   await publicContext.addInitScript(() => localStorage.setItem("community-bot:theme", "dark"));
@@ -811,9 +1066,9 @@ test("dark page gallery preserves public visibility and previews every dashboard
     for (const [step, heading] of [["workspace", "A home for your community"], ["discord", "Bring your Discord bot"], ["twitch", "Meet your Twitch accounts"]]) {
       await expect(page.getByRole("heading", { name: heading!, exact: true })).toBeVisible();
       await snapshot(page, info, `gallery-dark-desktop-setup-${step}`);
-      if (step !== "twitch") await page.getByRole("button", { name: step === "workspace" ? "Next: Discord →" : "Next: Twitch →", exact: true }).click();
+      if (step !== "twitch") await page.getByRole("button", { name: step === "workspace" ? "Save and continue to Discord →" : "Skip Discord →", exact: true }).click();
     }
-    await updateVisibility(true);
+    await visibility.update(true);
     for (const width of [1440, 390]) {
       await publicPage.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const prefix = width === 390 ? "gallery-dark-mobile" : "gallery-dark-desktop";
@@ -856,6 +1111,7 @@ test("dark page gallery preserves public visibility and previews every dashboard
           await expect(count).toHaveText("0 of 5 commands");
           await publicPage.getByRole("button", { name: "Clear search", exact: true }).click();
           await expect(search).toHaveValue("");
+          await expect(search).toBeFocused();
           await expect(rows).toHaveCount(5);
           if (width === 1440) {
             await publicContext.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -908,8 +1164,8 @@ test("dark page gallery preserves public visibility and previews every dashboard
     expect(errors).toEqual([]);
   } finally {
     try {
-      await updateVisibility(original.publicPageEnabled);
-      expect((await publicContext.request.get("/channel")).status()).toBe(original.publicPageEnabled ? 200 : 404);
+      await visibility.update(visibility.original);
+      expect((await publicContext.request.get("/channel")).status()).toBe(visibility.original ? 200 : 404);
     } finally { await publicContext.close(); }
   }
 });

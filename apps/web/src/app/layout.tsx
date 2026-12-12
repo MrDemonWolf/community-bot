@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { publisher } from "@community-bot/ui/brand";
 import "../index.css";
 import "../theme.css";
 import "../mobile.css";
@@ -19,6 +20,7 @@ import ThemeProvider from "@/components/theme-provider";
 
 export const metadata: Metadata = {
   title: { default: "Community Bot", template: "%s · Community Bot" },
+  publisher: publisher.name,
   description: "One creator. Discord and Twitch, connected.",
   icons: { icon: "/brand/logo.svg", apple: "/brand/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Community Bot", statusBarStyle: "default" },

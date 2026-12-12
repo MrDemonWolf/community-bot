@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import ProductBrand from "@/components/product-brand";
 import {
   CoreSettings,
   DiscordPresence,
@@ -18,6 +19,12 @@ export default function SetupWizard() {
     if (new URLSearchParams(window.location.search).has("connected"))
       setStep(2);
   }, []);
+  const progress = useRef<HTMLOListElement>(null);
+  function changeStep(next: number) {
+    setStep(next);
+    progress.current?.focus();
+    progress.current?.scrollIntoView({ block: "start" });
+  }
   const router = useRouter();
   const query = useQuery(trpc.settings.get.queryOptions());
   const finish = useMutation(
@@ -32,19 +39,18 @@ export default function SetupWizard() {
   const settings = query.data;
   return (
     <div className="setup-page">
-      <Link href="/dashboard" className="brand setup-brand">
-        <img src="/brand/logo.svg" alt="" width="42" height="42" />
-        <span>
-          Community Bot<small>YOUR COMMUNITY, CONNECTED</small>
-        </span>
-      </Link>
+      <header className="setup-header">
+        <Link href="/dashboard" className="brand setup-brand">
+          <ProductBrand />
+        </Link>
+        <Link href="/dashboard" className="setup-return">Back to overview</Link>
+      </header>
       <main className="setup-wrap">
-        <span className="eyebrow">LET'S MAKE THIS EASY</span>
         <h1>One step at a time.</h1>
         <p>
-          A name, a connection, and you're ready. Both services are optional.
+          Set your bot preferences first. You can skip either connection and return later.
         </p>
-        <ol className="steps" aria-label="Setup progress">
+        <ol ref={progress} tabIndex={-1} className="steps" aria-label={`Setup progress, step ${step + 1} of 3`}>
           {["Your workspace", "Discord", "Twitch"].map((label, index) => (
             <li key={label} aria-current={step === index ? "step" : undefined}>
               {index + 1}. {label}
@@ -65,35 +71,25 @@ export default function SetupWizard() {
             {step === 0 && (
               <>
                 <h2>A home for your community</h2>
-                <p>
-                  Set your display name and choose whether viewers can see your
-                  command page.
-                </p>
-                <CoreSettings settings={settings} />
+                <p className="mb-5">Choose your bot name, Twitch command prefix and public page settings.</p>
+                <CoreSettings settings={settings} onSaved={() => changeStep(1)} />
               </>
             )}
             {step === 1 && (
               <>
                 <span className="eyebrow">OPTIONAL CONNECTION</span>
                 <h2>Bring your Discord bot</h2>
-                <p>
-                  Keep your existing verified application. Save its credentials
-                  here, then choose how it appears.
-                </p>
                 <DiscordSettings settings={settings} />
-                <div className="rule" />
-                <h3>Your bot's presence</h3>
-                <DiscordPresence settings={settings} />
+                <details className="optional-settings mt-5">
+                  <summary>Customize Discord presence</summary>
+                  <DiscordPresence settings={settings} />
+                </details>
               </>
             )}
             {step === 2 && (
               <>
                 <span className="eyebrow">OPTIONAL CONNECTION</span>
                 <h2>Meet your Twitch accounts</h2>
-                <p>
-                  Your creator account owns the channel. Your bot account joins
-                  chat and replies to commands.
-                </p>
                 <TwitchSettings settings={settings} />
               </>
             )}
@@ -104,11 +100,11 @@ export default function SetupWizard() {
             {finish.error.message}
           </p>
         )}
-        <div className="setup-links">
+        {step > 0 && <div className="setup-links">
           <button
             className="button"
-            disabled={step === 0 || finish.isPending}
-            onClick={() => setStep(step - 1)}
+            disabled={finish.isPending}
+            onClick={() => changeStep(step - 1)}
           >
             ← Back
           </button>
@@ -116,9 +112,9 @@ export default function SetupWizard() {
             <button
               className="button primary"
               disabled={!settings}
-              onClick={() => setStep(step + 1)}
+              onClick={() => changeStep(step + 1)}
             >
-              {step === 0 ? "Next: Discord" : "Next: Twitch"} →
+              {settings?.discordConfigured ? "Next: Twitch" : "Skip Discord"} →
             </button>
           ) : (
             <button
@@ -129,11 +125,7 @@ export default function SetupWizard() {
               {finish.isPending ? "Finishing…" : "Open my dashboard →"}
             </button>
           )}
-        </div>
-        <p className="subtle" style={{ marginTop: 20 }}>
-          Save any edits before continuing. You can revisit every setting from
-          the dashboard.
-        </p>
+        </div>}
       </main>
     </div>
   );

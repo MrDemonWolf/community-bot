@@ -15,6 +15,12 @@ Community Bot runs one creator workspace. Features are built-in TypeScript modul
 
 Both adapters call the shared command handler. Commands do not contain SDK calls: an adapter supplies a stream lookup and receives response text. The dashboard feature catalog reads the same definitions. The public Twitch command page reads the shared command list.
 
+## Twitch commands and timers
+
+Migration `0005_twitch_chat` stores custom Twitch replies and timers. The creator and admins with Twitch `features:manage` can change them in **Features**. Saves and deletes check the version the editor opened. Commands reserve all built-in names, use the workspace prefix and share the channel cooldown. Their switches work independently of the uptime switch. The public page and command reference receive enabled names only. Discord keeps its built-in slash commands.
+
+The single Twitch worker checks timers alongside each live status check, about every 30 seconds. An enabled timer waits one full interval after the worker sees a live stream or a change. Mute, leave, loss of live status, restart and a new stream reset the countdown. The worker takes the earliest due timer, spaces posts at least one minute apart and skips missed or uncertain deliveries. Run one Twitch replica. Multiple replicas would require shared delivery claims.
+
 ## Add a feature
 
 1. Add its metadata and strict configuration schema in `packages/core/src/features.ts`.

@@ -8,14 +8,22 @@ export const COMMAND_DEFINITIONS = [
   { name: "commands", description: "Show the available commands.", capability: "command:public" },
 ] as const satisfies readonly { name: string; description: string; capability: Capability }[];
 export const COMMANDS = COMMAND_DEFINITIONS.map((command) => command.name);
+export const COMMAND_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export type Command = (typeof COMMAND_DEFINITIONS)[number]["name"];
-export function commandList(prefix: string) {
-  return COMMAND_DEFINITIONS.map(({ name, description }) => ({ command: prefix + name, description }));
+export function commandList(prefix: string, customNames: string[] = [], includeBuiltIns = true) {
+  return [
+    ...(includeBuiltIns ? COMMAND_DEFINITIONS.map(({ name, description }) => ({ command: prefix + name, description })) : []),
+    ...customNames.map((name) => ({ command: prefix + name, description: "Custom Twitch command." })),
+  ];
+}
+export function commandName(message: string, prefix: string) {
+  if (!prefix || !message.startsWith(prefix)) return null;
+  const name = message.slice(prefix.length).trim().split(/\s+/, 1)[0]?.toLowerCase();
+  return name && COMMAND_NAME.test(name) ? name : null;
 }
 export function parseCommand(message: string, prefix: string): Command | null {
-  if (!prefix || !message.startsWith(prefix)) return null;
-  const command = message.slice(prefix.length).trim().split(/\s+/)[0]?.toLowerCase();
-  return COMMANDS.includes(command as Command) ? command as Command : null;
+  const name = commandName(message, prefix);
+  return COMMANDS.find((command) => command === name) ?? null;
 }
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -25,6 +33,7 @@ export interface CommandContext {
   platform: Platform;
   subject: Subject;
   prefix: string;
+  customCommands?: string[];
   botUptime: number;
   hostUptime: number;
   streamStartedAt: () => Promise<Date | null>;
@@ -39,6 +48,14 @@ export async function executeCommand(command: Command, ctx: CommandContext): Pro
       const startedAt = await ctx.streamStartedAt();
       return startedAt ? `Stream uptime: ${formatDuration((Date.now() - startedAt.getTime()) / 1000)}.` : "The channel is offline.";
     }
-    case "commands": return `Commands: ${COMMANDS.map((name) => ctx.prefix + name).join(", ")}.`;
+    case "commands": {
+      let reply = `Commands: ${COMMANDS.map((name) => ctx.prefix + name).join(", ")}`;
+      for (const name of ctx.customCommands ?? []) {
+        const next = `, ${ctx.prefix}${name}`;
+        if (reply.length + next.length > 499) return reply + "…";
+        reply += next;
+      }
+      return reply + ".";
+    }
   }
 }

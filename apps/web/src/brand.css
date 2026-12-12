@@ -2,17 +2,17 @@
 h1,h2,h3,h4 { font-family: var(--font-display); font-weight: 500; text-wrap: balance; }
 code,pre { font-family: var(--font-mono); }
 .brand { font-family: var(--font-display); font-weight: 600; }
-.sidebar { background: var(--sidebar); color: var(--ink); border-right: 1px solid var(--line); }
-.sidebar .shell-brand { font-size: 17px; gap: 10px; }
-.sidebar .shell-brand img { width: 32px; height: 32px; }
-.sidebar .workspace-label,.sidebar .nav-group-label,.account small { color: var(--muted); }
-.sidebar nav a { color: var(--muted); }
-.sidebar nav a:hover { color: var(--ink); background: var(--surface-subtle); }
-.sidebar nav a[aria-current="page"] { color: var(--ink); background: var(--selection); }
-.account { border-color: var(--line); }
-.account button { color: var(--muted); }
 .avatar { background: var(--brand-ice); color: var(--brand-blue); }
-.panel { border-radius: 20px; }
-.field input,.field select,.field textarea { border-radius: 10px; }
-.button { border-radius: 10px; }
+.panel { border-radius: 14px; }
+.field input,.field select,.field textarea { border-radius: 8px; }
+.button { border-radius: 8px; }
 .legal-copy a,.channel-about a { color: var(--link); }
+
+.workspace h1 { font-weight: 600; letter-spacing: -.035em; font-size: clamp(26px, 2.6vw, 36px); }
+.workspace h2, .setup-wrap h2 { font-weight: 600; }
+.workspace :is(.notice, .empty-state, .grant-list, .status, .field) { overflow-wrap: anywhere; }
+.workspace :is(.status, .connection-freshness, time, .command-directory-count) { font-variant-numeric: tabular-nums; }
+.workspace .notice a, .setup-return { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.setup-return { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.steps:focus-visible { border-radius: 4px; }
+.field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger-ink); }

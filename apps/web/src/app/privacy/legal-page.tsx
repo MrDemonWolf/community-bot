@@ -9,8 +9,8 @@ function ContentsLinks({ contents }: { contents: Contents }) {
   )}</ol></nav>;
 }
 
-export function LegalPage({ title, summary, summaryPoints, contents, children }: {
-  title: string; summary: string; summaryPoints: readonly string[]; contents: Contents; children: ReactNode;
+export function LegalPage({ title, summary, summaryPoints, contents, children, updated = "2026-10-15" }: {
+  title: string; updated?: string; summary: string; summaryPoints: readonly string[]; contents: Contents; children: ReactNode;
 }) {
   return <>
     <PublicHeader active={title === "Privacy Policy" ? "privacy" : "terms"} />
@@ -18,7 +18,7 @@ export function LegalPage({ title, summary, summaryPoints, contents, children }:
       <header className="legal-heading">
         <span className="eyebrow">MrDemonWolf, Inc. · Legal</span>
         <h1>{title}</h1><p className="legal-intro">{summary}</p>
-        <p className="legal-updated">Last updated <time dateTime="2026-10-15">October 15, 2026</time></p>
+        <p className="legal-updated">Last updated <time dateTime={updated}>{new Date(updated).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}</time></p>
       </header>
       <div className="legal-layout">
         <aside className="legal-sidebar" aria-label="Document navigation">

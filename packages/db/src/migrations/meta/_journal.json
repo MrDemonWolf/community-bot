@@ -29,6 +29,20 @@
       "when": 1792082064829,
       "tag": "0003_smart_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797049137043,
+      "tag": "0004_bot_display_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797062065093,
+      "tag": "0005_twitch_chat",
+      "breakpoints": true
     }
   ]
 }

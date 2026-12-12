@@ -19,7 +19,9 @@ export const accessRouter = router({
   config: ownerProcedure.query(async () => {
     const [settings, mappings] = await Promise.all([getSettings(), getPermissionMappings()]);
     return { permissionSyncTwitch: settings.permissionSyncTwitch, permissionSyncDiscord: settings.permissionSyncDiscord,
-      twitchLeadModeratorIds: settings.twitchLeadModeratorIds, discordOAuthConfigured: Boolean(settings.discordClientSecretEnc), mappings };
+      twitchLeadModeratorIds: settings.twitchLeadModeratorIds,
+      twitchAppConfigured: Boolean(settings.twitchClientId && settings.twitchClientSecretEnc),
+      discordOAuthConfigured: Boolean(settings.discordApplicationId && settings.discordClientSecretEnc && settings.discordGuildId), mappings };
   }),
   configure: ownerProcedure.input(z.object({ permissionSyncTwitch: z.boolean(), permissionSyncDiscord: z.boolean(),
     twitchLeadModeratorIds: z.array(z.string().regex(/^\d+$/)).max(100) })).mutation(async ({ input }) => {

@@ -3,7 +3,7 @@ name: Documentation
 on:
   push:
     branches: [main]
-    paths: ["apps/docs/**", "bun.lock", ".github/workflows/docs.yml", "package.json"]
+    paths: ["apps/docs/**", "packages/ui/**", "packages/core/**", "bun.lock", ".github/workflows/docs.yml", "package.json", "turbo.json"]
   workflow_dispatch:
 
 permissions:

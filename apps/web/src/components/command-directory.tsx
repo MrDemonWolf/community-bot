@@ -14,6 +14,7 @@ export default function CommandDirectory({ commands, botName }: {
   const [copying, setCopying] = useState("");
   const [copied, setCopied] = useState("");
   const [failedCommand, setFailedCommand] = useState("");
+  const searchField = useRef<HTMLInputElement>(null);
   const fallback = useRef<HTMLInputElement>(null);
   const normalized = search.trim().toLowerCase();
   const results = commands.filter((item) => `${item.command} ${item.description}`.toLowerCase().includes(normalized));
@@ -21,6 +22,12 @@ export default function CommandDirectory({ commands, botName }: {
   useEffect(() => {
     if (failedCommand) { fallback.current?.focus(); fallback.current?.select(); }
   }, [failedCommand]);
+
+  function updateSearch(value: string) {
+    setSearch(value);
+    setCopied("");
+    setFailedCommand("");
+  }
 
   async function copyCommand(command: string) {
     setCopying(command); setCopied(""); setFailedCommand("");
@@ -37,8 +44,8 @@ export default function CommandDirectory({ commands, botName }: {
     <div className="command-directory-heading"><h2 id="commands-title">Chat commands</h2><p>Use these commands in Twitch chat with {botName}. Available to everyone.</p></div>
     {commands.length ? <>
       <div className="command-directory-tools"><div className="command-directory-search"><label htmlFor={searchId}>Find a command</label>
-        <div><Search size={17} aria-hidden="true" /><input id={searchId} type="search" value={search} placeholder="Search names or descriptions" onChange={(event) => setSearch(event.target.value)} /></div>
-      </div><button className="button" type="button" disabled={!search} onClick={() => setSearch("")}>Clear search</button></div>
+        <div><Search size={17} aria-hidden="true" /><input ref={searchField} id={searchId} name="command" autoComplete="off" spellCheck={false} type="search" value={search} placeholder="Search names or descriptions…" onChange={(event) => updateSearch(event.target.value)} /></div>
+      </div><button className="button" type="button" disabled={!search} onClick={() => { updateSearch(""); searchField.current?.focus(); }}>Clear search</button></div>
       <p className="command-directory-count" aria-live="polite" aria-atomic="true">{results.length} of {commands.length} commands</p>
       {results.length ? <table className="command-directory-table"><thead><tr><th scope="col">Command</th><th scope="col">What it does</th><th scope="col"><span className="sr-only">Copy</span></th></tr></thead>
         <tbody>{results.map((item) => <tr key={item.command}><td><code>{item.command}</code></td><td>{item.description}</td><td><button type="button" className="command-copy" aria-label={`Copy ${item.command}`} disabled={Boolean(copying)} onClick={() => void copyCommand(item.command)}>

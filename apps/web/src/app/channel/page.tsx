@@ -25,16 +25,15 @@ export default async function ChannelPage() {
           <div className="channel-identity">
             <div className="channel-icon"><img src="/brand/logo.svg" width="112" height="112" alt="" /></div>
             <div className="channel-identity-copy">
-              <p className="channel-eyebrow">Community</p>
               <h1>{channel.channelName ? "#" + channel.channelName : channel.botName}</h1>
-              <p>Commands and community information.</p>
+              <p>Twitch chat commands and bot status.</p>
             </div>
           </div>
           {twitchURL && <a className="button primary" href={twitchURL} target="_blank" rel="noreferrer">
             {channel.twitch.live === true ? "Watch on Twitch" : "Open Twitch channel"}<ArrowUpRight size={17} aria-hidden="true" />
           </a>}
         </div>
-        <nav className="channel-navigation" aria-label="Community page sections"><a className="channel-navigation-current" href="#commands">Commands</a><a href="#status">Bot status</a></nav>
+        <nav className="channel-navigation" aria-label="Community page sections"><a href="#commands">Commands</a><a href="#status">Bot status</a></nav>
       </header>
       <div className="channel-layout">
         <CommandDirectory commands={channel.commands} botName={channel.botName} />

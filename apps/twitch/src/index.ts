@@ -10,15 +10,16 @@ import { decodeToken, encodeToken } from "@community-bot/db/twitch";
 import { ApiClient } from "@twurple/api";
 import { getTokenInfo, RefreshingAuthProvider } from "@twurple/auth";
 import { EventSubWsListener } from "@twurple/eventsub-ws";
-import { executeCommand } from "@community-bot/core/commands";
+import { commandName, COMMANDS, executeCommand } from "@community-bot/core/commands";
+import { activeTimers, chatItemStillEnabled, findTwitchCommand, twitchCommandNames } from "@community-bot/db/twitch-chat";
 import { TWITCH_BOT_SCOPES, featureConfig, featureEnabled } from "@community-bot/core/features";
 import { getFeatureConfigs } from "@community-bot/db/features";
 import { twitchBadgeRoles } from "@community-bot/core/permissions";
 import { RewardRuntime } from "./rewards";
+import { ChatTimers } from "./timers";
 import {
   connectionAction,
   connectionKey,
-  parseCommand,
   retryDelay,
   shouldRespond,
 } from "./commands";
@@ -40,6 +41,7 @@ let active:
       api: ApiClient;
       streamCheckedAt: number;
       stream: Record<string, unknown>;
+      timers: ChatTimers;
       validatedAt: number;
       subscribed: boolean;
       failed: boolean;
@@ -67,6 +69,17 @@ function disconnect() {
 }
 function recordFailure() {
   retryAfter = Date.now() + retryDelay(++failures);
+}
+
+async function sendChat(session: typeof active, message: string, prefix?: string) {
+  // Recheck after any API awaits so Leave and Mute also stop queued posts.
+  const current = await getSettings();
+  const { botUserId, broadcasterUserId } = current;
+  if (!session?.subscribed || session.failed || session !== active || !current.twitchEnabled || current.twitchMuted ||
+      !botUserId || !broadcasterUserId || connectionKey(current) !== connectionKey(session.settings) ||
+      (prefix !== undefined && prefix !== current.commandPrefix)) return;
+  const sent = await session.api.asUser(botUserId, (client) => client.chat.sendChatMessage(broadcasterUserId, message));
+  return sent.isSent;
 }
 
 async function connect(settings: Settings) {
@@ -97,6 +110,7 @@ async function connect(settings: Settings) {
     api,
     streamCheckedAt: 0,
     stream: {} as Record<string, unknown>,
+    timers: new ChatTimers(),
     validatedAt: 0,
     subscribed: false,
     failed: false,
@@ -143,6 +157,7 @@ async function connect(settings: Settings) {
   });
   listener.onUserSocketDisconnect(() => {
     session.subscribed = false;
+    session.timers.reset();
     state = "connecting";
   });
   listener.onChannelChatMessage(broadcasterUserId, botUserId, (event) => {
@@ -153,10 +168,15 @@ async function connect(settings: Settings) {
         connectionKey(current) !== connectionKey(session.settings)
       )
         return;
-      const now = Date.now();
+      const name = commandName(event.messageText, current.commandPrefix);
+      if (!name || current.twitchMuted || !current.twitchEnabled) return;
+      const command = COMMANDS.find((entry) => entry === name);
+      const custom = command ? undefined : await findTwitchCommand(name);
+      if (!command && !custom) return;
       const features = await getFeatureConfigs();
-      if (!featureEnabled("uptime", features, "twitch")) return;
+      if (command && !featureEnabled("uptime", features, "twitch")) return;
       const config = featureConfig("uptime", features, "twitch") as { cooldownSeconds: number };
+      const now = Date.now();
       if (
         !shouldRespond({
           enabled: current.twitchEnabled,
@@ -172,10 +192,9 @@ async function connect(settings: Settings) {
         })
       )
         return;
-      const command = parseCommand(event.messageText, current.commandPrefix);
-      if (!command) return;
       lastResponse = now;
-      const message = await executeCommand(command, {
+      const message = command ? await executeCommand(command, {
+        customCommands: command === "commands" ? await twitchCommandNames() : undefined,
         platform: "twitch", subject: { owner: false, grants: twitchBadgeRoles(Object.keys(event.badges).map((setId) => ({ setId })))
           .map((role) => ({ platform: "twitch" as const, role, source: "verified-channel-message" })) }, prefix: current.commandPrefix,
         botUptime: process.uptime(), hostUptime: hostUptime(),
@@ -185,22 +204,10 @@ async function connect(settings: Settings) {
           );
           return stream?.startDate ?? null;
         },
-      });
+      }) : custom?.message;
       if (!message) return;
-      // Recheck after API awaits so Leave or Mute takes effect before a queued reply.
-      const latest = await getSettings();
-      if (
-        active !== session ||
-        !latest.twitchEnabled ||
-        latest.twitchMuted ||
-        !featureEnabled("uptime", await getFeatureConfigs(), "twitch") ||
-        connectionKey(latest) !== connectionKey(session.settings)
-      )
-        return;
-      const sent = await api.asUser(botUserId, (client) =>
-        client.chat.sendChatMessage(broadcasterUserId, message),
-      );
-      if (!sent.isSent)
+      if (custom ? !await chatItemStillEnabled(custom) : !featureEnabled("uptime", await getFeatureConfigs(), "twitch")) return;
+      if (await sendChat(session, message, current.commandPrefix) === false)
         await report(
           "error",
           "Twitch declined a chat reply. Check bot permissions and chat restrictions.",
@@ -292,6 +299,7 @@ async function reconcile() {
       throw new Error("Twitch identity mismatch");
     active.validatedAt = Date.now();
   }
+  if (settings.twitchMuted || !active?.subscribed) active?.timers.reset();
   if (
     active?.subscribed &&
     settings.botUserId &&
@@ -303,6 +311,7 @@ async function reconcile() {
       const stream = await active.api.asUser(settings.botUserId, (client) =>
         client.streams.getStreamByUserId(settings.broadcasterUserId!),
       );
+      if (!stream || active.stream.streamStartedAt !== stream.startDate.toISOString()) active.timers.reset();
       active.stream = stream
         ? {
             live: true,
@@ -314,6 +323,16 @@ async function reconcile() {
         : { live: false };
     } catch {
       active.stream = { live: null };
+      active.timers.reset();
+    }
+    if (active.subscribed && !settings.twitchMuted && active.stream.live === true) {
+      try {
+        const timer = active.timers.next(await activeTimers(), Date.now());
+        if (timer && await chatItemStillEnabled(timer) && await sendChat(active, timer.message) === false)
+          return report("error", "Twitch declined a timer. Check bot permissions and chat restrictions.");
+      } catch {
+        return report("error", "A timer failed. Check Twitch and database access.");
+      }
     }
   }
   await report(
@@ -360,14 +379,7 @@ process.on("SIGTERM", () => {
 });
 while (!stopping) {
   try {
-    await rewards.reconcile(await getSettings(), async (message) => {
-      const session = active;
-      const current = await getSettings();
-      if (!session?.subscribed || !current.twitchEnabled || current.twitchMuted || !current.botUserId ||
-        !current.broadcasterUserId || connectionKey(current) !== connectionKey(session.settings)) return false;
-      const result = await session.api.asUser(current.botUserId, (client) => client.chat.sendChatMessage(current.broadcasterUserId!, message));
-      return result.isSent;
-    });
+    await rewards.reconcile(await getSettings(), async (message) => await sendChat(active, message) ?? false);
     await reconcile();
   } catch {
     disconnect();

@@ -44,7 +44,7 @@ export async function disconnectOwnerTwitchConnection(userId: string, role: Twit
     await tx.delete(verification).where(eq(verification.identifier, ownerTwitchIdentifier({ userId, role })));
     const [updated] = await tx.update(settings).set(role === "broadcaster"
       ? { broadcasterUserId: null, broadcasterLogin: null, broadcasterTokenEnc: null, channelName: null, twitchEnabled: false }
-      : { botUserId: null, botLogin: null, botTokenEnc: null, twitchEnabled: false })
+      : { botUserId: null, botLogin: null, twitchBotDisplayName: null, botTokenEnc: null, twitchEnabled: false })
       .where(eq(settings.id, SINGLETON)).returning();
     return updated!;
   });
@@ -76,6 +76,16 @@ export async function updateSettings(
     .where(eq(settings.id, SINGLETON))
     .returning();
   return updated!;
+}
+
+export async function saveDiscordBotName(applicationId: string, expectedTokenEnc: string, name: string) {
+  // An old gateway session can finish connecting after the owner replaces its credentials.
+  await db.update(settings).set({ discordBotDisplayName: name }).where(and(
+    eq(settings.id, SINGLETON),
+    eq(settings.discordApplicationId, applicationId),
+    eq(settings.discordTokenEnc, expectedTokenEnc),
+    eq(settings.discordEnabled, true),
+  ));
 }
 
 export async function replaceBotToken(
@@ -126,6 +136,7 @@ export async function saveTwitchConnection(
       | "broadcasterTokenEnc"
       | "botUserId"
       | "botLogin"
+      | "twitchBotDisplayName"
       | "botTokenEnc"
       | "channelName"
       | "twitchEnabled"

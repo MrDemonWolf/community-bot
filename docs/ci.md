@@ -10,6 +10,10 @@ Playwright is pinned to `1.64.1`, matching `mcr.microsoft.com/playwright:v1.64.1
 
 ## Run locally
 
+To check the static guide as it will appear on GitHub Pages, run `GITHUB_ACTIONS=true bun run --cwd apps/docs build`. The build checks local assets, page links and redirect targets in `apps/docs/out`. The project path is `/community-bot/`. A local build without that variable uses `/`. Both builds stay local.
+
+The Documentation workflow publishes from `main` when the guide, its shared packages, the lockfile or its build configuration changes. The dashboard and bot workers deploy separately.
+
 Use a dedicated Compose project and disposable credentials. The following environment file is untracked; provide the bootstrap values from `.env.example` without any real integration credentials. A fresh volume is required for the initial anonymous/public-page assertions.
 
 On macOS, optionally create the isolated Colima profile first:

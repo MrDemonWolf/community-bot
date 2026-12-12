@@ -2,7 +2,7 @@ import { ZodError } from "zod";
 import type { TRPCDefaultErrorShape } from "@trpc/server";
 
 const labels: Record<string, string> = {
-  botName: "Bot display name", commandPrefix: "Command prefix", publicDescription: "Public channel description",
+  botNameSource: "Name source", botName: "Bot display name", commandPrefix: "Command prefix", publicDescription: "Public channel description",
   publicPageEnabled: "Public channel page", clientId: "Twitch client ID", clientSecret: "Twitch client secret",
   applicationId: "Discord application ID", guildId: "Discord server ID", token: "Discord bot token",
   status: "Discord status", activityType: "Discord activity", activityText: "Activity text", activityUrl: "Streaming URL",

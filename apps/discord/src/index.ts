@@ -6,7 +6,7 @@ import { featureConfig, featureEnabled } from "@community-bot/core/features";
 import { decrypt } from "@community-bot/db/crypto";
 import { getFeatureConfigs } from "@community-bot/db/features";
 import { getRuntimes, reportRuntime } from "@community-bot/db/runtime";
-import { getSettings } from "@community-bot/db/settings";
+import { getSettings, saveDiscordBotName } from "@community-bot/db/settings";
 import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes, type Interaction } from "discord.js";
 import { presence, validateIdentity } from "./config";
 import { commandRegistration, streamStart } from "./commands";
@@ -212,6 +212,12 @@ async function reconcile() {
     presenceKey = JSON.stringify(desiredPresence);
     lastPresence = Date.now();
     log("connected");
+  }
+  if (client?.isReady() && client.user.id === settings.discordApplicationId) {
+    const name = client.user.displayName.trim() || client.user.username;
+    if (name !== settings.discordBotDisplayName) {
+      await saveDiscordBotName(client.user.id, settings.discordTokenEnc, name);
+    }
   }
   const registration = commandRegistration(commandsEnabled);
   const desiredCommandKey = JSON.stringify([guildId, registration]);

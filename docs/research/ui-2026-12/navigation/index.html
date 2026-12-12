@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Community Bot · Navigation previews</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #1f2a40; background: #f3f5f9; font: 16px/1.5 system-ui, sans-serif }
+    main { max-width: 780px; padding: 24px 16px 44px; margin: auto }
+    h1, h2 { margin: 0; line-height: 1.2; letter-spacing: -.035em; color: #0a1633 }
+    h1 { font-size: clamp(24px, 4vw, 32px) }
+    h2 { margin-top: 32px; font-size: 23px }
+    p { margin: 8px 0 16px }
+    a { color: #0d4d8c; text-underline-offset: 3px }
+    header, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px }
+    header a, button, .actions a, .choice { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px }
+    button { color: white; background: #0a1633; border: 0; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-weight: 600 }
+    fieldset { padding: 0; margin: 12px 0; border: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+    label { display: grid; gap: 8px; cursor: pointer }
+    input { accent-color: #0d4d8c; width: 16px; height: 16px; margin: 0; flex: none }
+    .choice { justify-content: center; border-radius: 8px; gap: 8px; font-weight: 600 }
+    label:has(:checked) .choice { background: #d7efff; color: #0d4d8c; box-shadow: inset 0 0 0 1px #0d4d8c }
+    label:has(:focus-visible) .choice, :is(a,button):focus-visible { outline: 3px solid #0d4d8c; outline-offset: 3px }
+    img { display: block; width: 100%; border-radius: 8px; box-shadow: 0 0 0 1px #cfd5e1 }
+    label img { aspect-ratio: 240/900; object-fit: cover; object-position: left; max-height: 760px; max-width: 202px; margin: auto }
+    .screens { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-block: 12px }
+    .screens a { display: flex; align-items: center; min-height: 44px }
+    #result { user-select: all; overflow-wrap: anywhere }
+    @media (max-width: 620px) {
+      header a { min-height: 32px }
+      fieldset { gap: 8px }
+      label { display: contents }
+      label img { display: none }
+      label:has(:checked) img { display: block; grid-column: 1 / -1; grid-row: 2 }
+      .choice { font-size: 14px; gap: 5px }
+      .actions { font-size: 14px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Community Bot sidebars</h1><a href="#mobile">See mobile layouts ↓</a></header>
+    <p>The dashboard now uses C, Blended, with blue icons on the same gray background. These captures use sample accounts.</p>
+    <a href="current.png"><img src="current.png" alt="Current dashboard with SkyBot as the Automatic name, blue icons and a raised Overview row."></a>
+    <nav class="screens" aria-label="Current dashboard">
+      <a href="current-dark.png">Dark mode</a><a href="name-source.png">Automatic naming</a><a href="custom-name.png">Custom name</a><a href="current-mobile.png">Phone</a>
+    </nav>
+    <h2>Original sidebar options</h2>
+    <p>Choose a previous design to see the full dashboard or copy your pick.</p>
+    <div class="actions">
+      <a id="full" href="blend.png">View full dashboard</a>
+      <button type="button">Copy my choice</button>
+    </div>
+    <output id="result"></output>
+    <fieldset aria-label="Sidebar style">
+      <label><span class="choice"><input type="radio" name="style" value="Light">Light</span><img src="light.png" alt=""></label>
+      <label><span class="choice"><input type="radio" name="style" value="Navy">Navy</span><img src="navy.png" alt=""></label>
+      <label><span class="choice"><input type="radio" name="style" value="Blended" checked>Blended</span><img src="blend.png" alt=""></label>
+    </fieldset>
+    <div class="screens"><a href="../refined/overview1440-after.png">Previous layout</a><a href="dark.png">Dark mode</a><a href="settings.png">Settings</a></div>
+    <h2 id="mobile">On phones and smaller tablets</h2>
+    <a href="current-mobile.png"><img src="current-mobile.png" alt="Mobile dashboard and Preferences with the bot name source picker."></a>
+    <p>Bottom tabs keep both connection statuses in view on this 844 × 390 WebKit screen. More opens settings and account links.</p>
+    <a href="landscape-webkit.png"><img src="landscape-webkit.png" alt="Landscape view with Discord and Twitch connection controls above the bottom tabs."></a>
+    <nav class="screens" aria-label="Mobile screenshots">
+      <a href="landscape-before.png">Before</a><a href="phone.png">Portrait</a><a href="menu-small.png">Small phone</a><a href="menu-landscape.png">Landscape menu</a><a href="tablet.png">Tablet</a>
+    </nav>
+  </main>
+  <script>
+    const group = document.querySelector("fieldset");
+    const full = document.querySelector("#full");
+    const result = document.querySelector("output");
+    const selection = () => group.querySelector(":checked");
+    function update() {
+      full.href = selection().closest("label").querySelector("img").src;
+      result.textContent = "";
+    }
+    group.addEventListener("change", update);
+    window.addEventListener("pageshow", update);
+    document.querySelector("button").addEventListener("click", async () => {
+      const choice = "Use the " + selection().value + " sidebar for Community Bot.";
+      try {
+        await navigator.clipboard.writeText(choice);
+        result.textContent = "Copied. Paste your choice into chat.";
+      } catch {
+        result.textContent = choice;
+        window.getSelection().selectAllChildren(result);
+      }
+    });
+  </script>
+</body>
+</html>

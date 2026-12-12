@@ -7,7 +7,9 @@ assert.equal(process.env.NODE_ENV, "development");
 const { db } = await import("../packages/db/src/index");
 const { user } = await import("../packages/db/src/schema/auth");
 const { permissionMapping } = await import("../packages/db/src/schema/features");
-const { getSettings, updateSettings, beginOwnerTwitchConnection, verifyOwnerTwitchConnection, saveTwitchConnection } = await import("../packages/db/src/settings");
+const { getSettings, updateSettings, beginOwnerTwitchConnection, verifyOwnerTwitchConnection, saveTwitchConnection, saveDiscordBotName } = await import("../packages/db/src/settings");
+const { getPublicChannel } = await import("../packages/db/src/public");
+const { activeTimers, chatItemStillEnabled, findTwitchCommand } = await import("../packages/db/src/twitch-chat");
 const { getPermissionMappings, upsertPermissionMapping, upsertPlatformIdentity, deletePlatformIdentity, beginPlatformIdentityLink, savePlatformIdentity } = await import("../packages/db/src/features");
 const { encrypt } = await import("../packages/db/src/crypto");
 const { encodeToken, decodeToken } = await import("../packages/db/src/twitch");
@@ -20,6 +22,7 @@ const { canAccess } = await import("../packages/core/src/permissions");
 const { appRouter } = await import("../packages/api/src/routers/index");
 const original = await getSettings();
 const originalMappings = await getPermissionMappings();
+const chatIds: string[] = [];
 if (original.twitchEnabled || original.discordEnabled) { await db.$client.end(); throw new Error("Stop both workers first."); }
 const first = { id: randomUUID(), name: "Access fixture", email: randomUUID() + "@example.invalid", emailVerified: true, image: null, createdAt: new Date(), updatedAt: new Date() };
 const second = { ...first, id: randomUUID(), email: randomUUID() + "@example.invalid" };
@@ -77,17 +80,23 @@ try {
   check(calls === upstreamCalls, "Fresh permission evidence is cached");
   const session = { id: randomUUID(), token: "fixture-session", userId: first.id, expiresAt: new Date(clock + 3600000), createdAt: new Date(), updatedAt: new Date(), ipAddress: null, userAgent: null };
   const caller = appRouter.createCaller({ db, session: { session, user: first } });
+  await assert.rejects(() => caller.twitchChat.list("command"), { code: "FORBIDDEN" }); checks++;
   await assert.rejects(() => caller.settings.control({ service: "twitch", action: "join" }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   await assert.rejects(() => caller.settings.configureTwitch({ clientId: "fixtureapp12345", clientSecret: "fixture-secret" }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   await assert.rejects(() => caller.settings.updateDiscordPresence({ status: "online", activityType: "watching", activityText: "fixture" }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   await assert.rejects(() => caller.features.update({ featureId: "uptime", platform: "twitch", enabled: false, config: { cooldownSeconds: 3 } }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   const view = await caller.settings.get();
+  check(view.botNames === null, "Staff cannot inspect unused bot names");
+  await assert.rejects(() => caller.settings.updateCore({ botNameSource: "auto", commandPrefix: "!", publicPageEnabled: false, publicDescription: "" }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   check(view.twitchClientId === null && view.discordApplicationId === null && view.discordGuildId === null, "Staff settings projection hides app and guild identifiers");
   discordRoles = ["345678901234567890"];
   clock += 61000;
   const combined = await resolveAccess(first);
   check(canAccess(combined, "presence:manage", "discord") && !canAccess(combined, "features:manage", "twitch"), "Mapped Discord Admin remains scoped while Twitch Moderator persists");
   check(!canAccess(combined, "integrations:manage", "discord") && !canAccess(combined, "workspace:manage", "twitch"), "Staff Admin cannot access owner settings");
+  const command = { kind: "command" as const, name: "test" + first.id.slice(0, 8), message: "Unlisted reply", enabled: true, intervalMinutes: null };
+  await assert.rejects(() => caller.twitchChat.save({ item: command }), { code: "FORBIDDEN" }); checks++;
+  await assert.rejects(() => caller.twitchChat.remove({ id: first.id, version: 1 }), { code: "FORBIDDEN" }); checks++;
   await assert.rejects(() => caller.features.update({ featureId: "uptime", platform: "twitch", enabled: false, config: { cooldownSeconds: 3 } }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
   const ownerCaller = appRouter.createCaller({ db, session: { session, user: { ...first, email: process.env.OWNER_EMAIL ?? "dev@localhost" } } });
   await assert.rejects(() => ownerCaller.features.update({ featureId: "presence", platform: "twitch", enabled: true, config: {} }), (error: unknown) => (error as { code?: string }).code === "FORBIDDEN"); checks++;
@@ -95,6 +104,14 @@ try {
   await assert.rejects(() => ownerCaller.features.update({ featureId: "uptime", platform: "twitch", enabled: true, config: { cooldownSeconds: 0 } }), (error: unknown) => (error as { code?: string }).code === "BAD_REQUEST"); checks++;
   await updateSettings({ twitchLeadModeratorIds: ["101"] });
   check(canAccess(await resolveAccess(first), "bot:connect", "twitch"), "Owner lead list elevates only a currently verified moderator");
+  await assert.rejects(() => caller.twitchChat.list("timer"), { code: "FORBIDDEN" }); checks++;
+  const admin = await upsertPermissionMapping({ id: randomUUID(), provider: "twitch", sourceRoleId: "moderator", role: "admin", scopes: ["twitch"] });
+  const draft = await caller.twitchChat.save({ item: { ...command, enabled: false } });
+  chatIds.push(draft.id);
+  check((await caller.twitchChat.list("command")).items.some((item) => item.id === draft.id), "A mapped Twitch admin can manage drafts");
+  await db.$client.query("DELETE FROM permission_mapping WHERE id = $1", [admin.id]);
+  await assert.rejects(() => caller.twitchChat.remove({ id: draft.id, version: draft.version }), { code: "FORBIDDEN" }); checks++;
+  await ownerCaller.twitchChat.remove({ id: draft.id, version: draft.version });
   const subscriber = await resolveAccess(second);
   check(canAccess(subscriber, "command:subscriber", "twitch") && !canAccess(subscriber, "dashboard:view"), "Subscriber grants perks without dashboard powers");
   const subCaller = appRouter.createCaller({ db, session: { session: { ...session, userId: second.id }, user: second } });
@@ -123,9 +140,46 @@ try {
   await beginPlatformIdentityLink(first.id, "twitch", "nonce-c");
   await beginPlatformIdentityLink(first.id, "twitch", "nonce-d");
   check(!await savePlatformIdentity({ ...expected, linkState: "nonce-c" }, linked), "New OAuth attempt invalidates previous nonce");
+  const discordToken = encrypt("fixture-discord-bot");
+  await updateSettings({ botName: "Private draft", botNameSource: "auto", discordTokenEnc: discordToken, discordEnabled: true,
+    botUserId: null, botLogin: null, botTokenEnc: null, twitchBotDisplayName: null });
+  await saveDiscordBotName(app.discordApplicationId!, discordToken, "ServerHelper");
+  await saveDiscordBotName(app.discordApplicationId!, "outdated-token", "Stale bot");
+  check((await ownerCaller.settings.get()).botName === "ServerHelper", "Only the verified Discord bot can set its name");
+  await updateSettings({ discordEnabled: false });
+  await saveDiscordBotName(app.discordApplicationId!, discordToken, "Paused session");
+  check((await ownerCaller.settings.get()).botName === "ServerHelper", "Pausing Discord preserves its verified name");
+  const preferences = { commandPrefix: "!", publicPageEnabled: true, publicDescription: "" };
+  const custom = await ownerCaller.settings.updateCore({ ...preferences, botNameSource: "custom", botName: "  Private draft  " });
+  check(custom.botName === "Private draft", "Saving a custom name trims whitespace");
+  const automatic = await ownerCaller.settings.updateCore({ ...preferences, botNameSource: "auto", botName: "Ignored" });
+  check(automatic.botName === "ServerHelper" && automatic.botNames?.custom === "Private draft", "Automatic ignores stale form values and keeps the custom name");
+  const visitor = await getPublicChannel();
+  check(visitor?.botName === "ServerHelper" && !JSON.stringify(visitor).includes("Private draft"), "The public page receives only the selected name");
+  await assert.rejects(() => ownerCaller.twitchChat.save({ item: { ...command, name: "UPTIME" } }), { code: "BAD_REQUEST" }); checks++;
+  const saved = await ownerCaller.twitchChat.save({ item: command });
+  chatIds.push(saved.id);
+  const key = { id: saved.id, version: saved.version };
+  await assert.rejects(() => ownerCaller.twitchChat.save({ item: { ...command, name: command.name.toUpperCase() } }), { code: "CONFLICT" }); checks++;
+  const timer = await ownerCaller.twitchChat.save({ item: { ...command, kind: "timer", name: "Private timer " + first.id, intervalMinutes: 5 } });
+  chatIds.push(timer.id);
+  check((await activeTimers()).some((item) => item.id === timer.id), "Active timers reach the worker");
+  check((await findTwitchCommand(command.name))?.message === command.message, "The worker can read an enabled reply");
+  const published = await getPublicChannel();
+  check(published?.commands.some((entry) => entry.command === "!" + command.name), "The public directory includes active commands");
+  check(!JSON.stringify(published).includes(command.message) && !JSON.stringify(published).includes(timer.name), "Public output excludes stored replies and timers");
+  check((await ownerCaller.features.commandReference()).custom.includes(command.name), "Overview lists the active name");
+  const paused = await ownerCaller.twitchChat.save({ key, item: { ...command, enabled: false } });
+  check(!await findTwitchCommand(command.name) && !await chatItemStillEnabled(key), "Pausing blocks new and queued replies");
+  check(!JSON.stringify(await getPublicChannel()).includes(command.name), "Paused commands stay private");
+  await assert.rejects(() => ownerCaller.twitchChat.save({ key, item: command }), { code: "CONFLICT" }); checks++;
+  await assert.rejects(() => ownerCaller.twitchChat.remove(key), { code: "CONFLICT" }); checks++;
+  await ownerCaller.twitchChat.remove({ id: paused.id, version: paused.version });
+  await ownerCaller.twitchChat.remove({ id: timer.id, version: timer.version });
+  check(!await chatItemStillEnabled(timer), "Deleting a timer blocks a queued post");
   for (const role of ["bot", "broadcaster"] as const) {
     const attempt = { userId: first.id, sessionId: session.id, role, state: role + ":owner-nonce-a" };
-    const patch = role === "bot" ? { botUserId: "555", botLogin: "fixturebot", botTokenEnc: token("fixture-bot"), twitchEnabled: false }
+    const patch = role === "bot" ? { botUserId: "555", botLogin: "fixturebot", twitchBotDisplayName: "FixtureBot", botTokenEnc: token("fixture-bot"), twitchEnabled: false }
       : { broadcasterUserId: "999", broadcasterLogin: "fixturecreator", broadcasterTokenEnc: token("fixture-creator"), channelName: "fixturecreator", twitchEnabled: false };
     await beginOwnerTwitchConnection(attempt, app.twitchClientId!, app.twitchClientSecretEnc!);
     await ownerCaller.settings.disconnectTwitch({ role });
@@ -135,6 +189,7 @@ try {
     await beginOwnerTwitchConnection(current, app.twitchClientId!, app.twitchClientSecretEnc!);
     check(!await saveTwitchConnection(app.twitchClientId!, app.twitchClientSecretEnc!, patch, { ...current, sessionId: "another-session" }), "Owner OAuth state is session-bound");
     check(await saveTwitchConnection(app.twitchClientId!, app.twitchClientSecretEnc!, patch, current), "Current owner " + role + " nonce saves once");
+    check((await ownerCaller.settings.get()).botName === (role === "bot" ? "FixtureBot" : "ServerHelper"), "Only the Twitch bot takes priority over Discord");
     check(!await saveTwitchConnection(app.twitchClientId!, app.twitchClientSecretEnc!, patch, current), "Owner " + role + " callback cannot replay");
     const old = { ...attempt, state: role + ":owner-nonce-c" };
     const next = { ...attempt, state: role + ":owner-nonce-d" };
@@ -151,13 +206,19 @@ try {
     await beginOwnerTwitchConnection(racing, app.twitchClientId!, app.twitchClientSecretEnc!);
     await Promise.all([saveTwitchConnection(app.twitchClientId!, app.twitchClientSecretEnc!, patch, racing), ownerCaller.settings.disconnectTwitch({ role })]);
     const disconnected = await getSettings();
+    check(disconnected.twitchBotDisplayName === null && (await ownerCaller.settings.get()).botName === "ServerHelper", "Disconnect restores the Discord name");
     check(role === "bot" ? disconnected.botTokenEnc === null : disconnected.broadcasterTokenEnc === null,
       "Concurrent owner callback and disconnect finish disconnected");
   }
+  const replaced = await ownerCaller.settings.configureDiscord({
+    applicationId: app.discordApplicationId!, guildId: app.discordGuildId!, token: "new-disposable-discord-token-never-used",
+  });
+  check(replaced.botName === "Community Bot" && replaced.botNames?.custom === "Private draft", "Replacing a token drops the old Discord name and preserves the private custom name");
   await assert.rejects(() => beginOwnerTwitchConnection({ userId: first.id, sessionId: session.id, role: "bot", state: "" }, app.twitchClientId!, app.twitchClientSecretEnc!)); checks++;
 } finally {
   globalThis.fetch = realFetch; Date.now = realNow;
   try {
+    await db.$client.query("DELETE FROM twitch_chat WHERE id = ANY($1::text[])", [chatIds]);
     for (const id of [first.id, second.id]) for (const provider of ["twitch", "discord"] as const) await deletePlatformIdentity(id, provider);
     await db.$client.query("DELETE FROM verification WHERE identifier = ANY($1::text[])", [[`owner-twitch:${first.id}:bot`, `owner-twitch:${first.id}:broadcaster`]]);
     await db.$client.query('DELETE FROM "user" WHERE id IN ($1, $2)', [first.id, second.id]);

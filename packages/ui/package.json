@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./brand": "./src/brand.ts",
     "./globals.css": "./src/styles/globals.css",
     "./brand.css": "./src/styles/brand.css"
   },

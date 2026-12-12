@@ -82,6 +82,7 @@ async function view() {
   const byId = new Map(configs.map((config) => [config.rewardId, config]));
   const history = settings.broadcasterUserId ? await getRedemptions(100, settings.broadcasterUserId) : [];
   const base = { enabled: await enabled(settings), configured: configured(settings), authorized: authorized(settings),
+    twitchAppConfigured: Boolean(settings.twitchClientId && settings.twitchClientSecretEnc),
     eligible: null as boolean | null, reason: "" as string, rewards: [] as Array<{
       rewardId: string; title: string; prompt: string; cost: number; isEnabled: boolean; userInputRequired: boolean;
       chatResponse: string | null; autoFulfill: boolean; isManaged: boolean;

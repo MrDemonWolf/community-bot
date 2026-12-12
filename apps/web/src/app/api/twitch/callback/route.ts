@@ -25,6 +25,7 @@ const userSchema = z.object({
     z.object({
       id: z.string().regex(/^\d+$/),
       login: z.string().regex(/^[a-z0-9_]+$/),
+      display_name: z.string().trim().max(100).nullish(),
     }),
   ),
 });
@@ -127,6 +128,7 @@ export async function GET(req: NextRequest) {
         : {
             botUserId: user.id,
             botLogin: user.login,
+            twitchBotDisplayName: user.display_name || null,
             botTokenEnc: bundle,
             twitchEnabled: false,
           },

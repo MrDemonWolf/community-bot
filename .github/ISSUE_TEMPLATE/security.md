@@ -9,7 +9,7 @@ labels: [security]
 
 ## Scope
 
-<!-- Which component (apps/server, packages/db, etc.) -->
+<!-- Which component (apps/web, packages/db, etc.) -->
 
 ## Impact
 

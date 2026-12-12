@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { botIdentity } from "@community-bot/core/bot-name";
 import { encrypt } from "@community-bot/db/crypto";
 import { disconnectOwnerTwitchConnection, getSettings, updateSettings } from "@community-bot/db/settings";
 import { getRuntimes } from "@community-bot/db/runtime";
@@ -14,9 +15,12 @@ import {
 } from "../validation";
 
 async function toView(s: Awaited<ReturnType<typeof getSettings>>, owner = true) {
+  const bot = botIdentity(s);
   return {
     setupComplete: s.setupComplete,
-    botName: s.botName,
+    botName: bot.name,
+    botNameSource: s.botNameSource,
+    botNames: owner ? bot.names : null,
     commandPrefix: s.commandPrefix,
     channelName: s.channelName,
     publicPageEnabled: s.publicPageEnabled,
@@ -47,7 +51,10 @@ export const settingsRouter = router({
   get: protectedProcedure.query(async ({ ctx }) => toView(await getSettings(), ctx.access.owner)),
   updateCore: ownerProcedure
     .input(coreInput)
-    .mutation(async ({ input }) => toView(await updateSettings(input))),
+    .mutation(async ({ input }) => {
+      const { botName, ...preferences } = input;
+      return toView(await updateSettings(input.botNameSource === "custom" ? input : preferences));
+    }),
   configureTwitch: ownerProcedure
     .input(twitchInput)
     .mutation(async ({ input }) => {
@@ -72,6 +79,7 @@ export const settingsRouter = router({
             ? {
                 botUserId: null,
                 botLogin: null,
+                twitchBotDisplayName: null,
                 botTokenEnc: null,
                 broadcasterUserId: null,
                 broadcasterLogin: null,
@@ -96,6 +104,7 @@ export const settingsRouter = router({
         await updateSettings({
           discordApplicationId: input.applicationId,
           discordGuildId: input.guildId,
+          ...(input.token || input.applicationId !== s.discordApplicationId ? { discordBotDisplayName: null } : {}),
           ...(input.token ? { discordTokenEnc: encrypt(input.token) } : {}),
           ...(input.clientSecret ? { discordClientSecretEnc: encrypt(input.clientSecret) } : {}),
         }),

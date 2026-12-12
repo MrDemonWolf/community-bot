@@ -4,14 +4,10 @@
 
 <!-- 1-3 bullets on what changed and why. -->
 
-## Phase
-
-<!-- e.g. Phase -1 — Foundation hardening -->
-
 ## Checklist
 
-- [ ] CI green (typecheck, lint, format:check, test, build)
-- [ ] PLAN.md updated if a phase status changed
+- [ ] CI passes type checks, tests, builds and integration checks
+- [ ] Update affected setup and usage guides
 - [ ] No secrets, no .env files committed
 - [ ] Schema changes have a migration committed
 - [ ] User-visible AI output (if any) carries EU AI Act labeling

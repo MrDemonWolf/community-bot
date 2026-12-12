@@ -1,94 +1,80 @@
-# community-bot - Discord and Twitch for One Creator
+# Community Bot - Discord and Twitch for One Creator
 
-Community Bot is a dashboard and bot service for a single streamer or
-creator. It keeps Discord, Twitch, staff permissions, and Channel Point
-rewards together while running the two platform workers separately.
-The project is named `community-bot`. WolfAide refers to the connected bot
-accounts, not the project name.
+Community Bot is a self-hosted bot and web dashboard for one streamer or
+creator. Connect your Discord and Twitch bot accounts to manage chat,
+Channel Points, and staff access from one place.
 
-Keep the setup small and your community connected.
+[Read the Community Bot guides](https://mrdemonwolf.github.io/community-bot/)
 
 ## Features
 
-- **Separate workers:** Run Discord, Twitch, and the dashboard independently.
-- **Discord presence:** Configure your existing bot's status and activity.
-- **Shared commands:** Use the same uptime commands in Twitch chat and
-  Discord slash commands.
-- **Channel Points:** Create managed rewards, configure chat responses,
+- **Twitch chat.** Create custom replies and live-only timers. New commands
+  and timers default to paused. Run them alongside Fossabot by using
+  distinct command names and reminders.
+- **Channel Points.** Create managed rewards, configure chat responses,
   and fulfill or refund redemptions.
-- **Platform-scoped staff:** Map existing Twitch and Discord roles to the
-  tools each person needs. VIP and subscriber roles grant no admin access.
-- **Private dashboard:** Use Google login, encrypted integration
-  credentials, and an optional public channel page.
-- **Mobile PWA:** Install the dashboard on your home screen. Private pages
-  and API responses stay online-only.
-- **Staff profiles:** Choose your linked Twitch or Discord picture, or upload
-  and crop a personal picture. Compressed images stay below 1 MB per person.
-- **Guided setup:** Start with one connection and add the other later.
+- **Discord presence and uptime.** Set your bot’s status and activity.
+  Built-in uptime commands work in Twitch chat and Discord.
+- **Platform-scoped staff access.** Map existing Twitch and Discord
+  roles to dashboard permissions. VIP and subscriber roles grant no
+  admin access.
+- **Private dashboard.** Sign in with Google, install the dashboard as
+  a mobile PWA, and opt in to a public channel page.
 
 ## Getting Started
 
-Full guides: [local development](apps/docs/src/app/local/page.tsx),
-[Dokploy deployment](apps/docs/src/app/dokploy/page.tsx),
-[Discord](apps/docs/src/app/discord/page.tsx),
-[Twitch](apps/docs/src/app/twitch/page.tsx), and
-[staff, features, rewards, and PWA](apps/docs/src/app/features/page.tsx).
+[Local setup](https://mrdemonwolf.github.io/community-bot/local/) ·
+[Dokploy deployment](https://mrdemonwolf.github.io/community-bot/dokploy/) ·
+[Discord setup](https://mrdemonwolf.github.io/community-bot/discord/) ·
+[Twitch setup](https://mrdemonwolf.github.io/community-bot/twitch/)
 
-1. Clone the repository and enter its folder. Skip this if already cloned.
+You can try the dashboard locally with a running Docker engine and
+Docker Compose.
+
+1. Clone the repo and create a local settings file. Keep an existing
+   `.env` if you already have one.
 
    ```bash
    git clone https://github.com/MrDemonWolf/community-bot.git
    cd community-bot
+   if [ ! -e .env ]; then cp .env.example .env; fi
    ```
 
-2. Create your private settings file. Keep an existing `.env` instead of
-   overwriting it. Generate three separate values.
+2. Generate three separate secrets.
 
    ```bash
-   cp .env.example .env
    openssl rand -hex 32
    openssl rand -hex 32
    openssl rand -base64 32
    ```
 
-3. Edit `.env`. Put the first hex value in `POSTGRES_PASSWORD` and the
-   password inside `DATABASE_URL`. Put the second in `BETTER_AUTH_SECRET`
-   and the base64 value in `APP_ENCRYPTION_KEY`. Set `OWNER_EMAIL` to your
-   email and `DEV_LOGIN=true`. Keep the local defaults
+   In `.env`, put the first value in `POSTGRES_PASSWORD` and in the
+   password portion of `DATABASE_URL`. Put the second in
+   `BETTER_AUTH_SECRET` and the third in `APP_ENCRYPTION_KEY`. Set
+   `OWNER_EMAIL` to your email and `DEV_LOGIN=true`. Keep
    `NODE_ENV=development` and `BETTER_AUTH_URL=http://localhost:3001`.
-   Google credentials can stay empty for local development.
 
-4. Start your Docker engine. For a fresh Colima session on macOS:
-
-   ```bash
-   colima start --mount-inotify
-   ```
-
-   Then start the stack and keep worker source synchronization running:
+3. Start the local stack. Compose runs the database migration for you.
 
    ```bash
    docker compose -f compose.yaml -f compose.dev.yaml up --build -d
-   docker compose -f compose.yaml -f compose.dev.yaml watch --no-up discord twitch
    ```
 
-   Leave the Watch terminal open. Webpack polls web source changes;
-   Compose synchronizes and restarts the workers after source edits.
-   Rebuild after dependency or configuration changes.
+4. Open [localhost:3001](http://localhost:3001) and choose
+   **Enter development workspace**. Connect either platform, choose
+   **Join**, and look for a fresh connected heartbeat.
 
-5. Open [localhost:3001](http://localhost:3001), choose
-   **Enter development workspace**, and follow setup. Connect Discord or
-   Twitch, choose **Join**, and wait for a fresh connected heartbeat.
+**Migrating from the former Supabase version?** Start with an empty
+PostgreSQL database. The initial migration expects the new schema to start
+from scratch. Keep a backup of the old database and make an explicit plan
+to move any data you need.
 
-Use a new database for this rewrite. Its initial migration does not upgrade
-the former Supabase schema. Preserve existing data until you have a
-migration plan. Back up the database and keep both `APP_ENCRYPTION_KEY`
-and `BETTER_AUTH_SECRET` securely; encrypted credentials depend on their
-original keys.
-
-Production uses `compose.yaml` without the development override.
-It requires an HTTPS dashboard domain, Google OAuth credentials, and a
-verified `OWNER_EMAIL`. Development login never enables production access.
-Follow the Dokploy guide for the exact environment and callback URLs.
+**Going to production?** Use `compose.yaml`, HTTPS, Google OAuth, and
+a verified `OWNER_EMAIL`. Set `DEV_LOGIN=false`. Run one replica of
+each bot worker. Keep `.env` private and back up the PostgreSQL
+database, `APP_ENCRYPTION_KEY`, and `BETTER_AUTH_SECRET` securely.
+Restoring encrypted integration credentials requires the original
+encryption key. [Dokploy deployment guide](https://mrdemonwolf.github.io/community-bot/dokploy/)
 
 ## Usage
 
@@ -100,40 +86,36 @@ commands. The uptime feature switch is independent for each platform.
 | Twitch | Discord | Result |
 | --- | --- | --- |
 | `!uptime`, `!botuptime` | `/uptime`, `/botuptime` | Bot process uptime |
-| `!serveruptime` | `/serveruptime` | OS-reported host uptime; containers may share their host |
+| `!serveruptime` | `/serveruptime` | OS-reported host uptime |
 | `!streamuptime` | `/streamuptime` | Current stream duration, or offline |
 | `!commands` | `/commands` | Available commands |
 
-Replies have a cooldown. Twitch joining uses EventSub and does not promise
-viewer-list presence or a bot badge.
+Replies have a cooldown. The Twitch worker uses EventSub to listen
+for chat messages.
 
 ### Dashboard tools
 
-| Page | Use |
-| --- | --- |
-| `/dashboard` | Check heartbeats and control permitted connections |
-| `/dashboard/settings` | Configure workspace, integrations, and permitted Discord presence |
-| `/setup` | Creator onboarding and platform configuration |
-| `/access` | Link your own accounts, copy account IDs, and view grants |
-| `/dashboard/access` | Creator-only staff mappings and role checks |
-| `/dashboard/features` | Configure built-in features by platform |
-| `/dashboard/rewards` | Authorize, configure, and manage Channel Points |
-| `/channel` | Public commands and creator information, when enabled |
-
-**Join** starts a connection; **Leave** pauses it without removing accounts.
-**Mute replies** keeps Twitch listening while suppressing chat replies.
-Saved settings describe the requested state. Fresh worker heartbeats
-confirm the actual connection.
-
-Channel Points require an eligible Twitch Affiliate or Partner creator
-and explicit creator authorization. Only rewards created by this
-application can be edited or fulfilled through it.
+- **Features → Commands or Timers.** The owner and admins with Twitch
+  access can create a command such as `!schedule` or schedule a reminder
+  for live streams. Turn on each item when it’s ready.
+  [Commands and timers](https://mrdemonwolf.github.io/community-bot/chat/)
+- **Settings → Preferences → Bot name source.** Automatic uses the
+  Twitch bot name first, then the verified Discord bot name, then
+  **Community Bot**. You can also choose a platform or enter a custom
+  name. The setting controls the dashboard and optional public page.
+  Chat messages come from each connected bot account.
+- **Overview.** Use **Join** to connect, **Leave** to pause the
+  connection, or **Mute replies** to keep Twitch listening while
+  suppressing chat messages. A fresh heartbeat confirms the connection.
+- **Rewards.** Twitch Affiliates and Partners can authorize managed
+  Channel Points. Editing rewards and handling redemptions in the
+  dashboard applies to rewards created by Community Bot.
+  [Staff access, rewards, and PWA](https://mrdemonwolf.github.io/community-bot/features/)
 
 ## Tech Stack
 
 | Layer | Technology |
 | --- | --- |
-| Foundation | Better-T-Stack monorepo |
 | Dashboard and docs | Next.js 16, React 19, TypeScript |
 | Styling | Tailwind CSS 4 and shared UI styles |
 | API and data fetching | tRPC 11 and TanStack Query |
@@ -148,101 +130,34 @@ application can be edited or fulfilled through it.
 
 ### Prerequisites
 
-- Git and Bun 1.4.3.
-- Node.js 22 to match the dashboard container runtime.
-- A current Docker Compose with Watch support and a running Docker engine.
-- PostgreSQL, provided by Compose or reachable through `DATABASE_URL`.
+- Git, Bun 1.4.3, and Node.js 22.
+- Docker Compose and a running Docker engine for the container setup.
+  Native apps need PostgreSQL reachable through `DATABASE_URL`.
 
 ### Setup
 
-1. Install the workspace dependencies.
-
-   ```bash
-   bun install --frozen-lockfile
-   ```
-
-2. Use the root `.env` from Getting Started. For native apps, the local
-   Compose database URL uses port `5435`:
-
-   ```text
-   postgresql://community_bot:YOUR_PASSWORD@localhost:5435/community_bot
-   ```
-
-3. If switching from Docker apps to native apps, press Control-C in the
-   Watch terminal first. Stop the app containers, then start only the
-   database and migration job.
-
-   ```bash
-   docker compose -f compose.yaml -f compose.dev.yaml stop web discord twitch
-   docker compose -f compose.yaml -f compose.dev.yaml up --build -d postgres migrate
-   ```
-
-   For an existing reachable empty database, run `bun run db:migrate`
-   instead of starting these database containers.
-
-4. Start each app in a separate terminal tab.
-
-   ```bash
-   bun run dev:web
-   ```
-
-   ```bash
-   bun run dev:discord
-   ```
-
-   ```bash
-   bun run dev:twitch
-   ```
-
-   The scripts load the root `.env`. Do not run native and Docker
-   counterparts together.
-
-5. Open the public documentation locally when needed.
-
-   ```bash
-   bun run dev:docs
-   ```
-
-   Docs run at [localhost:3004](http://localhost:3004) without database
-   credentials. See the local guide for reload checks and troubleshooting.
+1. Install dependencies with `bun install --frozen-lockfile`.
+2. Use the local `.env` from Getting Started. Follow the local guide
+   for Compose Watch or running the apps natively.
+   [Local development guide](https://mrdemonwolf.github.io/community-bot/local/)
 
 ### Development Scripts
 
-- `bun run dev`: Start workspace development processes.
-- `bun run dev:web`: Start the dashboard on port 3001.
-- `bun run dev:discord`: Start the Discord worker with native source watch.
-- `bun run dev:twitch`: Start the Twitch worker with native source watch.
-- `bun run dev:docs`: Start the documentation on port 3004.
-- `bun run build`: Build all applications for production.
-- `bun run check-types`: Run workspace TypeScript checks.
-- `bun run test`: Run unit tests and OAuth-state checks.
-- `bun run db:generate`: Generate Drizzle migrations.
-- `bun run db:migrate`: Apply committed migrations.
-- `bun run db:push`: Apply schema changes directly during development.
-- `bun run db:studio`: Open Drizzle Studio.
-
-Workspace scripts can also run directly, for example
-`bun run --cwd apps/web build`:
-
-| Workspace | Scripts |
+| Command | Purpose |
 | --- | --- |
-| `apps/web` | `dev`, `build`, `start`, `check-types` |
-| `apps/discord` | `dev`, `build`, `start`, `check-types`, `test` |
-| `apps/twitch` | `dev`, `build`, `start`, `check-types`, `test` |
-| `apps/docs` | `dev`, `build`, `check-types` |
+| `bun run dev:web` | Dashboard on port 3001 |
+| `bun run dev:discord` | Discord worker in watch mode |
+| `bun run dev:twitch` | Twitch worker in watch mode |
+| `bun run dev:docs` | Docs on port 3004 |
+| `bun run check-types` | Workspace TypeScript checks |
+| `bun run test` | Bun tests |
+| `bun run build` | Production builds |
+| `bun run db:migrate` | Apply committed PostgreSQL migrations |
 
 ### Code Quality
 
-- TypeScript checks and focused Bun tests cover shared behavior.
-- PostgreSQL integration checks exercise permissions and durable claims.
-- Playwright journeys test desktop, mobile, and production login guards.
-- CI builds real Docker images with disposable credentials.
-- [CI/CD documentation](docs/ci.md) covers test commands, artifacts, and
-  manually approved Dokploy deployments.
-
-Local checks do not prove live OAuth, bot connectivity, physical PWA
-installation, or a successful production rollout. Verify those with the
-configured accounts and target environment.
+CI runs type checks, Bun tests, PostgreSQL integration checks, Playwright,
+and Docker builds. [CI/CD documentation](docs/ci.md)
 
 ## Project Structure
 
@@ -278,8 +193,8 @@ Bundled Montserrat, Roboto, and JetBrains Mono fonts retain their [SIL Open Font
 
 ## Contact
 
-- Discord: [Join my server](https://mrdwolf.net/discord)
-- GitHub: [Issues](https://github.com/MrDemonWolf/community-bot/issues)
-- Website: [MrDemonWolf](https://www.mrdemonwolf.com)
+- Discord · [Join my server](https://mrdwolf.net/discord)
+- GitHub · [Issues](https://github.com/MrDemonWolf/community-bot/issues)
+- Website · [MrDemonWolf](https://www.mrdemonwolf.com)
 
 Made with love by [MrDemonWolf, Inc.](https://www.mrdemonwolf.com)

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import CodeBlock from "../../components/code-block";
 
 export const metadata = { title: "Twitch setup" };
@@ -15,7 +16,7 @@ export default function Twitch() {
     <p>Copy the application's <strong>Client ID</strong> and generate or retrieve its <strong>Client Secret</strong>. Keep the secret private.</p>
     <p className="result"><strong>Ready when:</strong> the correct callback URL is registered and you have the two application values.</p>
     <h2>2. Save the application in Community Bot</h2>
-    <ol><li>Open Guided setup → Twitch, or Settings → Twitch application &amp; accounts. On a phone, find Settings under More.</li><li>Paste the client ID and client secret.</li><li>Choose <strong>Save Twitch application</strong>.</li></ol>
+    <ol><li>Open Settings → Twitch connection. In Guided setup, select <strong>Skip Discord</strong> or <strong>Next: Twitch</strong> to reach the same form. On a phone, find Settings under More.</li><li>Paste the client ID and client secret.</li><li>Choose <strong>Save Twitch application</strong>.</li></ol>
     <p className="result"><strong>Ready when:</strong> the creator and bot Connect buttons become available.</p>
     <h2>3. Connect the creator</h2>
     <ol><li>Choose <strong>Connect creator</strong>.</li><li>On Twitch's consent screen, select your main streamer account and authorize it.</li><li>Back in Community Bot, confirm the creator username matches your channel.</li></ol>
@@ -25,7 +26,8 @@ export default function Twitch() {
     <h2>5. Join and try one command</h2>
     <ol><li>Choose <strong>Join</strong> on the dashboard's Twitch panel.</li><li>Wait for a fresh connected heartbeat.</li><li>Open your Twitch channel chat and send <code>!uptime</code>.</li></ol>
     <p className="result"><strong>Done when:</strong> your bot replies with its process uptime. If you changed the prefix, use that prefix instead of <code>!</code>.</p>
-    <h2>The commands</h2>
+    <p>Already using Fossabot? Keep it running and <Link href="/chat/">add a custom command or live timer</Link> for something it doesn’t handle.</p>
+    <h2>Built-in commands</h2>
     <table><thead><tr><th>Command</th><th>Reply</th></tr></thead><tbody>
       <tr><td><code>!uptime</code>, <code>!botuptime</code></td><td>Time since the Twitch worker started.</td></tr>
       <tr><td><code>!streamuptime</code></td><td>Current broadcast duration, or an offline reply.</td></tr>
@@ -37,7 +39,7 @@ export default function Twitch() {
     <table><thead><tr><th>Control</th><th>Result</th></tr></thead><tbody>
       <tr><td>Join</td><td>Starts listening to channel chat through EventSub.</td></tr>
       <tr><td>Leave</td><td>Stops listening and replying. Keeps the saved account connections.</td></tr>
-      <tr><td>Mute replies</td><td>Keeps listening but stops command replies. Unmute restores replies.</td></tr>
+      <tr><td>Mute replies</td><td>Keeps listening and stops chat posts. Unmuting starts a fresh countdown for live timers.</td></tr>
     </tbody></table>
     <p>Joining does not promise a Twitch bot badge or presence in the viewer list. Trust the worker's heartbeat to confirm it applied the requested state.</p>
     <h2>If something gets stuck</h2>

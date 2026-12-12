@@ -50,6 +50,22 @@ export const featureConfig = pgTable("feature_config", {
   check("feature_config_version", sql`${table.version} > 0`),
 ]);
 
+export const twitchChat = pgTable("twitch_chat", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  kind: text("kind", { enum: ["command", "timer"] }).notNull(),
+  name: text("name").notNull(),
+  message: text("message").notNull(),
+  intervalMinutes: integer("interval_minutes"),
+  enabled: boolean("enabled").default(false).notNull(),
+  version: integer("version").default(1).notNull(),
+}, (table) => [
+  uniqueIndex("twitch_chat_name").on(table.kind, sql`lower(${table.name})`),
+  check("twitch_chat_message", sql`char_length(btrim(${table.message})) BETWEEN 1 AND 500 AND ${table.message} !~ '[[:cntrl:]]'`),
+  check("twitch_chat_kind", sql`(${table.kind} = 'command' AND ${table.name} ~ '^[a-z0-9][a-z0-9_-]{0,31}$' AND ${table.intervalMinutes} IS NULL)
+    OR (${table.kind} = 'timer' AND char_length(btrim(${table.name})) BETWEEN 1 AND 60 AND ${table.name} !~ '[[:cntrl:]]'
+      AND ${table.intervalMinutes} IS NOT NULL AND ${table.intervalMinutes} BETWEEN 1 AND 1440)`),
+]);
+
 export const redemption = pgTable("redemption", {
   redemptionId: text("redemption_id").primaryKey(),
   rewardId: text("reward_id").notNull(),

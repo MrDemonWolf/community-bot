@@ -2,6 +2,17 @@ import { expect, test } from "bun:test";
 import { coreInput, discordInput, presenceInput, twitchInput } from "./validation";
 import { inputErrorMessage } from "./input-errors";
 
+test("only custom naming requires a display name and legacy inputs stay custom", () => {
+  const base = { commandPrefix: "!", publicPageEnabled: false, publicDescription: "" };
+  for (const botNameSource of ["auto", "twitch", "discord"]) {
+    expect(coreInput.parse({ ...base, botNameSource }).botNameSource).toBe(botNameSource);
+  }
+  expect(coreInput.parse({ ...base, botName: "Helper" }).botNameSource).toBe("custom");
+  expect(coreInput.safeParse({ ...base, botNameSource: "custom" }).success).toBe(false);
+  expect(coreInput.safeParse({ ...base, botNameSource: "creator" }).success).toBe(false);
+  expect(coreInput.safeParse({ ...base, botName: "x".repeat(41) }).success).toBe(false);
+});
+
 test("dashboard trust boundaries reject invalid IDs, prefixes and streaming URLs", () => {
   const core = {
     botName: "WolfAide",

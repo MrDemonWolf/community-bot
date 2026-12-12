@@ -25,8 +25,8 @@
   --skeleton: #e8edf3;
   --topbar: #f3f5f9f5;
   --tabs: #fffffffa;
-  --sidebar: #ffffff;
   --link: var(--brand-blue);
+  --nav-icon: color-mix(in srgb, var(--brand-sky) 55%, var(--brand-blue));
 }
 
 :root[data-theme="dark"] {
@@ -56,8 +56,8 @@
   --skeleton: #343a40;
   --topbar: #151719f5;
   --tabs: #22262afa;
-  --sidebar: #1b1e21;
   --link: #6bc8f6;
+  --nav-icon: var(--brand-sky);
 }
 
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }

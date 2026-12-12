@@ -1,6 +1,6 @@
 # Changelog
 
-Changes are grouped by release. Work under **Unreleased** is on the rewrite branch and has not been deployed to production.
+Changes are grouped by release. **Unreleased** covers changes awaiting a production release.
 
 ## Unreleased
 
@@ -10,6 +10,8 @@ Changes are grouped by release. Work under **Unreleased** is on the rewrite bran
 - Better Auth Google login, explicitly enabled local development login, and platform-scoped staff permissions.
 - Dashboard setup for encrypted bot credentials, Discord status, and quick connection controls.
 - Twurple EventSub and Helix integration, uptime commands, and Channel Point reward management.
+- Custom Twitch commands and live-only timers in Features, with paused drafts, admin access checks and a names-only public listing.
+- A commands and timers guide and GitHub Pages redirects for the previous documentation URLs.
 - Shared feature, command, and permission definitions across the dashboard and workers.
 - Personal staff pictures from linked Twitch/Discord accounts or a built-in upload cropper, with compressed storage below 1 MB per person.
 - Mobile bottom navigation, a grouped More menu, shared skeleton loaders, and action spinners.
@@ -27,9 +29,9 @@ Changes are grouped by release. Work under **Unreleased** is on the rewrite bran
 - Keep sidebar account controls visible and release the photo editor's focus and scroll locks when leaving its section.
 - Added a responsive public channel cover and overlapping official brand icon.
 - Rebuilt on Better-T-Stack with Bun, Next.js, tRPC, Better Auth, Drizzle, and PostgreSQL.
-- Kept **community-bot** as the project name. WolfAide identifies connected bot accounts.
+- Added automatic bot naming to setup and Preferences. The dashboard and public page can use the Twitch bot, Discord bot, or a custom name.
 - Moved platform configuration into the dashboard and split Discord and Twitch into separate processes.
-- Replaced the sidebar's selected-item stripe with a neutral background and improved spacing.
+- Blended the sidebar into the gray workspace with blue navigation icons and a raised selected row. Mobile tabs use the same accents.
 - Grouped personal and workspace settings, with section-aware navigation and clearer profile photo controls.
 - Refined the overview's workspace tools and public channel layout, separating live stream information from bot connection status.
 - Reworked the dashboard into compact connection rows and made the public page a commands-first reference after deeper bot and Mobbin research.
@@ -44,5 +46,6 @@ Changes are grouped by release. Work under **Unreleased** is on the rewrite bran
 ### Deployment notes
 
 - This rewrite needs a fresh PostgreSQL database. Its migrations do not upgrade the former Supabase schema.
+- On an existing rewrite database, migration `0004` switches the starter name `WolfAide` to Automatic. Choose **Custom name** to reuse it. Other custom names stay active.
 - Production uses Google login and HTTPS. Development login remains unavailable in production.
 - Live platform authorization and production rollout are separate from automated tests, which use mocked provider traffic.

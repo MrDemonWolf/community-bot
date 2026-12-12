@@ -4,12 +4,23 @@ import { FEATURES, featureConfig, featureConfigSchemas, featureEnabled } from "@
 import { canAccess } from "@community-bot/core/permissions";
 import { getFeatureConfigs, setFeatureConfig } from "@community-bot/db/features";
 import { getSettings } from "@community-bot/db/settings";
+import { twitchCommandNames } from "@community-bot/db/twitch-chat";
 import { protectedProcedure, router } from "../index";
 
 export const featuresRouter = router({
-  list: protectedProcedure.query(async () => {
+  commandReference: protectedProcedure.query(async ({ ctx }) => {
     const states = await getFeatureConfigs();
+    const twitch = canAccess(ctx.access, "dashboard:view", "twitch");
+    return {
+      twitch: twitch && featureEnabled("uptime", states, "twitch"),
+      discord: canAccess(ctx.access, "dashboard:view", "discord") && featureEnabled("uptime", states, "discord"),
+      custom: twitch ? await twitchCommandNames() : [],
+    };
+  }),
+  list: protectedProcedure.query(async () => {
+    const [states, settings] = await Promise.all([getFeatureConfigs(), getSettings()]);
     return FEATURES.flatMap((feature) => feature.platforms.map((platform) => ({
+      setupRequired: feature.id === "channel-points" && !settings.channelPointsEnabled,
       ...feature, platform, enabled: featureEnabled(feature.id, states, platform), config: featureConfig(feature.id, states, platform),
     })));
   }),

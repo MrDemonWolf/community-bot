@@ -26,12 +26,13 @@ The source reference is the local `mrdemonwolf/website` repository: `apps/websit
 
 These references informed hierarchy and flow. Community Bot retains its own branding and uses less density for a single creator.
 
-The refinement uses a neutral filled navigation selection without a colored edge, a factual Overview heading, and a consistent 8px spacing scale. The stripe removal follows the creator's explicit visual preference; it is not presented as an accessibility rule. The evidence-backed review and limits are recorded in [the UI/UX review](uiux-review.md).
+The selected Blended layout shares the workspace’s gray background in light mode and charcoal background in dark mode. MrDemonWolf blue highlights the icons and active label. The selected row uses a raised surface without a colored stripe. Mobile tabs and the More menu use the same accents. See the [UI/UX review](uiux-review.md) for the earlier findings and limits.
 
 ## Access and action hierarchy
 
 - Personal account linking lives at `/access`, before privileged tools.
 - The sidebar shows tools permitted by the person's platform-scoped roles.
+- The creator picks a bot name in Guided setup or Settings → Preferences. Automatic prefers the linked Twitch bot, then the verified Discord bot. The dashboard and optional public page share one resolved label. Only the owner can access the saved custom option.
 - Desktop navigation and mobile tabs use the same permission-filtered destination definitions.
 - The overview prioritizes service status and Join, Leave, and Mute controls. Configuration lives in Settings, rather than below every overview visit.
 - Credentials, workspace profile, and staff mappings remain creator-only.
@@ -40,15 +41,17 @@ The refinement uses a neutral filled navigation selection without a colored edge
 - Saved settings never imply a completed provider action. Fresh heartbeats and provider-confirmed state supply that evidence.
 - Personal pictures are separate from the application's official logo. Each owner, admin, or moderator chooses initials, a linked-account snapshot, or a cropped upload. Image access is private to that person's session, including when the public channel is enabled. The shared cropper and More menu reuse the same modal, focus management, and scroll locking.
 
-## Phone behavior
+## Phone and tablet behavior
 
-The mobile shell uses a compact top bar and persistent bottom navigation: Home, Features, Rewards, and More. Features and Rewards appear only when the current roles allow them. More opens a grouped menu for settings, guided setup, staff access, personal accounts, the public page, and sign-out as permitted. Desktop keeps the sidebar. Neither layout reserves a large block of phone content for a full sidebar.
+Below 1024 CSS pixels, the dashboard uses Home, Features, Rewards and More along the bottom. The current roles determine which tools appear. More opens settings, guided setup, staff access, personal accounts, the public page and sign-out as permitted. On short landscape screens, the header scrolls away and the tab labels sit beside their icons.
+
+At 1024 pixels and wider, the sidebar groups everyday actions above management links. Personal links sit above the signed-in user and their role. The navigation scrolls independently when height is limited. See the [mobile captures and sidebar comparison](research/ui-2026-12/navigation/README.md).
 
 The More menu uses a native modal dialog with a visible close action, Escape dismissal, focus containment, and focus return to its trigger. Navigating closes the menu. Scrolling behind an open menu is locked. The tab bar includes the device safe area; content has matching bottom space so the last control remains reachable.
 
 Forms and the reward queue stack vertically. Buttons and navigation links have a minimum 44px touch height; form text becomes 16px on phones to avoid focus zoom on iOS. Long identifiers and commands wrap within bounded panels. Shared page headings, panels, and status badges keep spacing and states consistent across overview, features, and settings.
 
-Browser journeys at 360px and 390px should verify no document overflow, bottom-tab selection, More-menu opening and dismissal, account linking, feature controls, creator-only forms, and the rewards layout. The mobile journey also runs in WebKit with an iPhone touch profile. This note describes the design and acceptance criteria; browser artifacts and CI results provide verification.
+Browser journeys cover narrow layouts, touch and keyboard navigation, account linking, feature controls, creator forms and rewards. The rotation test opens More at 320 × 568, rotates to 844 × 390 and resizes through 1023 and 1024 pixels. Check that only one navigation layout is active, the document unlocks after the dialog closes and settings edits survive resizing.
 
 ## First setup
 

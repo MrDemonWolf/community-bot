@@ -2,18 +2,27 @@ import Link from "next/link";
 
 export default function Start() {
   return <>
-    <p className="eyebrow">START HERE · NO PLATFORM ACCOUNTS NEEDED YET</p>
-    <h1>Your bot.<br />One step at a time.</h1>
-    <p className="lead">Get the dashboard open first. Then connect Discord or Twitch. You can leave the other service for another day.</p>
-    <p>The project is <strong>Community Bot</strong>, in the <code>community-bot</code> repository. WolfAide refers to the connected bot accounts, not the project name. Use your own account names when setting it up.</p>
-    <h2>1. Pick where to run it</h2>
+    <h1>Run your first chat command</h1>
+    <p className="lead">Set up Community Bot for one creator. Start with Twitch or Discord and connect the other whenever you’re ready.</p>
+    <div className="chat-example" role="group" aria-label="Example Twitch conversation">
+      <p><strong>Viewer</strong> <code>!uptime</code></p>
+      <p><strong>Your bot</strong> Bot uptime: 2h 14m.</p>
+    </div>
+    <p className="example-note">In Twitch chat, the reply comes from the bot account you connect.</p>
+    <h2>1. Open the dashboard</h2>
     <div className="cards">
-      <Link className="card" href="/local/"><span className="eyebrow">START WITH THIS</span><strong>On your Mac →</strong><p>Try the dashboard and develop locally. Google login can wait. Uses Bun and a local PostgreSQL database.</p></Link>
-      <Link className="card" href="/dokploy/"><span className="eyebrow">WHEN YOU ARE READY</span><strong>On your Dokploy server →</strong><p>Keep it online for your community. Requires an HTTPS domain and Google owner login.</p></Link>
+      <Link className="card" href="/dokploy/">
+        <strong>Deploy on Dokploy →</strong>
+        <p>Keep your bot online. You’ll need an HTTPS domain and Google owner login.</p>
+      </Link>
+      <Link className="card" href="/local/">
+        <strong>Run locally on your Mac →</strong>
+        <p>Try the dashboard with a local PostgreSQL database. No Google credentials needed.</p>
+      </Link>
     </div>
     <div className="callout"><p><strong>New version, new database.</strong> This rewrite starts with an empty PostgreSQL database. Do not point it at an old deployment database. Keep the old database and its encryption key backed up until you have a migration plan.</p></div>
     <h2>2. Connect one service</h2>
-    <p>Once you can sign in, follow one of these short guides. Account credentials are entered in the private dashboard.</p>
+    <p>In <strong>Guided setup</strong>, keep the bot name on <strong>Automatic</strong> and choose a command prefix. Select <strong>Save and continue to Discord</strong>. For Twitch only, choose <strong>Skip Discord</strong>. Enter credentials in the private dashboard.</p>
     <div className="cards">
       <Link className="card" href="/discord/"><strong>Connect Discord →</strong><p>Use your existing verified bot. Set its status and activity.</p></Link>
       <Link className="card" href="/twitch/"><strong>Connect Twitch →</strong><p>Link the creator and bot accounts. Try your first command.</p></Link>
@@ -21,14 +30,23 @@ export default function Start() {
     <h2>3. Check the result</h2>
     <ol><li>Open the dashboard and choose <strong>Join</strong> on the service you configured.</li><li>Wait for a fresh <strong>connected</strong> status. The dashboard refreshes every five seconds.</li><li>Check the Discord presence, or type <code>!uptime</code> in your Twitch chat.</li></ol>
     <div className="callout"><p><strong>Saved does not mean connected.</strong> Saving credentials prepares the bot. Join asks the worker to connect. Its fresh heartbeat confirms it actually connected.</p></div>
-    <h2>What runs where?</h2>
+    <h2>Make chat your own</h2>
+    <p>Give viewers a reply to <code>!schedule</code> or post a reminder while you’re live. <Link href="/chat/">Set up Twitch commands and timers</Link> alongside Fossabot.</p>
+    <details><summary>How do I change the name on my dashboard?</summary>
+      <p>Open <strong>Settings → Preferences → Bot name source</strong>. Automatic uses the Twitch bot name first, then the Discord bot name after its first successful connection. Until a name is available, you’ll see Community Bot.</p>
+      <p>To choose one account, select <strong>Twitch bot</strong> or <strong>Discord bot</strong>. To type your own label, select <strong>Custom name</strong>. Save your preferences to update the dashboard and your public page. Your chat accounts keep their names.</p>
+    </details>
+    <details><summary>What runs where?</summary>
     <table><thead><tr><th>Part</th><th>Job</th></tr></thead><tbody>
       <tr><td><code>apps/web</code></td><td>Private owner dashboard and optional public channel page.</td></tr>
       <tr><td><code>apps/discord</code></td><td>Your Discord connection and presence.</td></tr>
-      <tr><td><code>apps/twitch</code></td><td>Your Twitch chat connection and commands.</td></tr>
+      <tr><td><code>apps/twitch</code></td><td>Your Twitch chat connection, commands and live timers.</td></tr>
       <tr><td>PostgreSQL</td><td>Settings, encrypted tokens, login sessions, and service heartbeats.</td></tr>
       <tr><td><code>apps/docs</code></td><td>This public guide. No database or private credentials needed.</td></tr>
     </tbody></table>
     <p>The app uses Better-T-Stack: Next.js, TypeScript, tRPC, Better Auth, Drizzle, PostgreSQL, Bun, and Turborepo.</p>
+    </details>
+    <h2 id="previous-version">Coming from the previous version?</h2>
+    <p>This guide covers the single-creator rewrite. Some older tools, including giveaways and song requests, belong to the <a href="https://github.com/MrDemonWolf/community-bot/tree/6cea493/apps/docs/content/docs">archived guide</a>. Keep your other bots running for those features.</p>
   </>;
 }

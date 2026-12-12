@@ -1,10 +1,14 @@
 import { sql } from "drizzle-orm";
+import { BOT_NAME_SOURCES } from "@community-bot/core/bot-name";
 import { boolean, check, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("singleton"),
   setupComplete: boolean("setup_complete").default(false).notNull(),
-  botName: text("bot_name").default("WolfAide").notNull(),
+  botNameSource: text("bot_name_source", { enum: BOT_NAME_SOURCES }).default("auto").notNull(),
+  botName: text("bot_name"),
+  twitchBotDisplayName: text("twitch_bot_display_name"),
+  discordBotDisplayName: text("discord_bot_display_name"),
   commandPrefix: text("command_prefix").default("!").notNull(),
   channelName: text("channel_name"),
   publicPageEnabled: boolean("public_page_enabled").default(false).notNull(),
@@ -47,6 +51,9 @@ export const settings = pgTable("settings", {
   check("settings_singleton", sql`${table.id} = 'singleton'`),
   check("settings_twitch_lead_moderator_ids", sql`jsonb_typeof(${table.twitchLeadModeratorIds}) = 'array' AND NOT jsonb_path_exists(${table.twitchLeadModeratorIds}, '$[*] ? (@.type() != "string" || !(@ like_regex "^[0-9]{1,20}$"))')`),
   check("settings_bot_name", sql`char_length(btrim(${table.botName})) BETWEEN 1 AND 40`),
+  check("settings_bot_name_source", sql`${table.botNameSource} IN ('auto', 'twitch', 'discord', 'custom') AND (${table.botNameSource} <> 'custom' OR ${table.botName} IS NOT NULL)`),
+  check("settings_twitch_bot_display_name", sql`${table.twitchBotDisplayName} IS NULL OR (${table.botLogin} IS NOT NULL AND char_length(btrim(${table.twitchBotDisplayName})) BETWEEN 1 AND 100)`),
+  check("settings_discord_bot_display_name", sql`${table.discordBotDisplayName} IS NULL OR (${table.discordApplicationId} IS NOT NULL AND ${table.discordTokenEnc} IS NOT NULL AND char_length(btrim(${table.discordBotDisplayName})) BETWEEN 1 AND 100)`),
   check("settings_command_prefix", sql`char_length(${table.commandPrefix}) BETWEEN 1 AND 5 AND ${table.commandPrefix} !~ '[[:space:]]'`),
   check("settings_public_description", sql`char_length(${table.publicDescription}) <= 280`),
   check("settings_discord_status", sql`${table.discordStatus} IN ('online', 'idle', 'dnd', 'invisible')`),

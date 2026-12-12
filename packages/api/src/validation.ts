@@ -1,10 +1,15 @@
 import { z } from "zod";
+import { BOT_NAME_SOURCES } from "@community-bot/core/bot-name";
 
 export const coreInput = z.object({
-  botName: z.string().trim().min(1, "Enter a display name.").max(40, "Use 40 characters or fewer."),
+  // Older dashboard clients submit a custom name without a source.
+  botNameSource: z.enum(BOT_NAME_SOURCES).default("custom"),
+  botName: z.string().trim().min(1, "Enter a display name.").max(40, "Use 40 characters or fewer.").optional(),
   commandPrefix: z.string().min(1, "Enter a prefix, such as !.").max(5, "Use 1–5 characters with no spaces.").regex(/^\S+$/, "Use 1–5 characters with no spaces."),
   publicPageEnabled: z.boolean(),
   publicDescription: z.string().trim().max(280, "Use 280 characters or fewer."),
+}).refine((value) => value.botNameSource !== "custom" || value.botName, {
+  path: ["botName"], message: "Enter a display name.",
 });
 export const twitchInput = z.object({
   clientId: z

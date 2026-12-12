@@ -41,7 +41,7 @@ export default function Settings() {
       <div className="settings-panel" data-settings-panel="profile-picture" hidden={activeSection !== "profile-picture"}>{activeSection === "profile-picture" && <ProfilePictureSettings />}</div>
       <div className="settings-panel" data-settings-panel="appearance" hidden={activeSection !== "appearance"}><AppearanceSettings /></div>
       {access.owner && <div className="settings-panel" data-settings-panel="preferences" hidden={activeSection !== "preferences"}><Panel id="preferences" aria-labelledby="preferences-title" className="scroll-mt-24">
-        <div className="panel-header"><div><h2 id="preferences-title">Community preferences</h2><p>Your bot name, command prefix, and public page.</p></div></div>
+        <div className="panel-header"><div><h2 id="preferences-title">Community preferences</h2><p>Your bot name appears on the dashboard and on your public page if enabled.</p></div></div>
         <CoreSettings settings={settings} />
       </Panel></div>}
       {presence && <div className="settings-panel" data-settings-panel="discord-presence" hidden={activeSection !== "discord-presence"}><Panel id="discord-presence" aria-labelledby="presence-title" className="scroll-mt-24">

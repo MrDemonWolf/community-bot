@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import ProductBrand from "@/components/product-brand";
 import { authClient } from "@/lib/auth-client";
 
 export default function Login({
@@ -14,13 +15,14 @@ export default function Login({
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"local" | "google" | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState("");
   // Avoid a clickable server-rendered sign-in button before its client handler can start authentication.
   useEffect(() => setReady(true), []);
   async function signIn(local: boolean) {
     setError("");
-    setBusy(true);
+    setPending(local ? "local" : "google");
     try {
       if (local) {
         const response = await fetch("/api/auth/dev-login", {
@@ -49,40 +51,25 @@ export default function Login({
           : "Sign-in failed. Please try again.",
       );
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
   return (
     <main className="login-page">
       <section className="login-story">
         <div className="brand">
-          <img src="/brand/logo.svg" alt="" width="46" height="46" />
-          <span>
-            Community Bot<small>BY MRDEMONWOLF</small>
-          </span>
+          <ProductBrand size={46} />
         </div>
         <div>
-          <h1>
-            Your community.
-            <br />
-            <span>A little closer.</span>
-          </h1>
-          <p>
-            Discord and Twitch, together in one calm workspace. Built for a
-            single creator.
-          </p>
+          <h1>One place for<br /><span>Discord &amp; Twitch.</span></h1>
+          <p>Check your bots, manage rewards and give moderators the tools they need.</p>
         </div>
-        <span className="subtle" style={{ color: "#a9b9d4" }}>
-          LESS TO MANAGE. MORE TIME TO CREATE.
-        </span>
       </section>
       <section className="login-content">
         <div className="login-card">
-          <span className="eyebrow">COMMUNITY ACCESS</span>
-          <h2>Welcome home.</h2>
+          <h2>Sign in</h2>
           <p>
-            Sign in, link your community accounts, and see the tools your roles
-            allow.
+            Use Google to open your community workspace.
           </p>
           {error && (
             <p className="notice error" role="alert">
@@ -94,7 +81,7 @@ export default function Login({
             disabled={!ready || busy || !googleConfigured}
             onClick={() => signIn(false)}
           >
-            Continue with Google <ArrowRight size={17} />
+            {pending === "google" ? "Opening Google…" : "Continue with Google"} <ArrowRight size={17} aria-hidden="true" />
           </button>
           {!googleConfigured && (
             <p className="subtle" style={{ marginTop: 14 }}>
@@ -111,17 +98,15 @@ export default function Login({
                 disabled={!ready || busy}
                 onClick={() => signIn(true)}
               >
-                {busy ? "Signing in…" : "Enter development workspace"}
+                {pending === "local" ? "Signing in…" : "Enter development workspace"}
               </button>
               <p className="subtle" style={{ marginTop: 12 }}>
-                A local test account. Available only with development login
-                explicitly enabled.
+                Use a local test account without connecting Google.
               </p>
             </>
           )}
           <p className="subtle" style={{ marginTop: 30 }}>
-            Creator and staff tools are private. Your linked community roles
-            determine which tools you can use.
+            Joining as staff? Link your Twitch or Discord account after sign-in to check your access.
           </p>
         </div>
       </section>

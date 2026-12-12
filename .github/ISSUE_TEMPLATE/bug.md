@@ -17,7 +17,7 @@ labels: [bug]
 
 ## Environment
 
-- Phase / branch:
+- Branch or commit:
 - Bun version:
 - OS:
 

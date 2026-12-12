@@ -1,11 +1,13 @@
 "use client";
 
+import { PageHeading, Panel, StatusBadge } from "@/components/dashboard-ui";
 import { InlineSpinner, LoadingState } from "@/components/loading-state";
 
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@community-bot/api/routers/index";
 import { canAccess } from "@community-bot/core/permissions";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { trpc, queryClient } from "@/utils/trpc";
 
@@ -29,12 +31,104 @@ export default function Rewards() {
   const pending = data.redemptions.filter((item) => item.status === "pending");
   const error = configure.error || refresh.error || create.error || resolve.error;
   return <>
-    <header className="page-heading"><div><span className="eyebrow">TWITCH · CHANNEL POINTS</span><h1>Little rewards. Real moments.</h1><p>Create simple channel rewards, decide how the bot responds, and keep the redemption queue moving.</p></div><button className="button" disabled={refresh.isPending || !manage} onClick={() => refresh.mutate()}>{refresh.isPending && <InlineSpinner />}{refresh.isPending ? "Refreshing…" : "Refresh from Twitch"}</button></header>
+    <PageHeading title="Channel points"
+      description={admin ? "Review pending redemptions, create Twitch rewards and set chat replies." : "Review pending redemptions and see the rewards available to viewers."}
+      actions={ready && manage && <button className="button" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+        {refresh.isPending && <InlineSpinner />}{refresh.isPending ? "Refreshing…" : "Refresh from Twitch"}
+      </button>} />
+    {ready && refresh.isSuccess && !error && <p role="status" className="notice success">Rewards refreshed from Twitch.</p>}
+    {resolve.isSuccess && !error && <p role="status" className="notice success">
+      {resolve.variables.status === "fulfilled" ? "Redemption fulfilled." : "Redemption canceled and points refunded."}
+    </p>}
     {error && <p role="alert" className="notice error">{error.message}</p>}
-    <section className="panel" style={{ marginBottom: 24 }}><div className="panel-header"><div><h2>Creator permission</h2><p>Rewards use the creator account, with explicit permission to manage Channel Points.</p></div><span className={ready ? "status good" : "status"}>{!data.enabled ? "Connection disabled" : !data.configured ? "Creator setup needed" : !data.authorized ? "Authorization needed" : data.eligible === false ? "Creator not eligible" : ready ? "Authorized & eligible" : "Checking eligibility"}</span></div>{data.reason && <p className="notice">{data.reason}</p>}<div className="actions">{access.data.owner && (!data.enabled ? <button className="button primary" disabled={configure.isPending} onClick={() => configure.mutate({ enabled: true })}>Enable reward connection</button> : <><a className="button primary" href="/api/twitch/connect/broadcaster">{data.authorized ? "Review creator authorization" : "Authorize rewards on Twitch"}</a><button className="button" disabled={configure.isPending} onClick={() => configure.mutate({ enabled: false })}>Disable reward connection</button></>)}{!access.data.owner && !ready && <p className="subtle">Ask the creator to enable rewards and authorize their Twitch account.</p>}</div><p className="subtle" style={{ marginTop: 16, marginBottom: 0 }}>Channel Points require an eligible Affiliate or Partner account. Turning on the connection requests the required permissions; it does not grant eligibility.</p></section>
-    {admin && <section className="panel" style={{ marginBottom: 24 }}><h2>Create a reward</h2><p className="subtle">Start with a title and a points cost. Add a chat response after the reward is created.</p><form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); create.mutate({ title: value(form, "title"), prompt: value(form, "prompt"), cost: Number(value(form, "cost")), userInputRequired: form.get("userInputRequired") === "on" }); }}><div className="grid grid-cols-1 gap-[18px] md:grid-cols-2"><label className="field">Reward title<input name="title" maxLength={45} required disabled={!ready} placeholder="Hydrate the wolf" /></label><label className="field">Points cost<input name="cost" type="number" min={1} step={1} required defaultValue={100} disabled={!ready} /></label><label className="field full">Viewer prompt<input name="prompt" maxLength={200} disabled={!ready} placeholder="Optional instructions for your viewers" /></label><label className="checkbox"><input type="checkbox" name="userInputRequired" disabled={!ready} />Ask the viewer for a message</label></div><div className="form-footer"><button className="button primary" disabled={!ready || create.isPending}>{create.isPending && <InlineSpinner />}{create.isPending ? "Creating…" : "Create reward"}</button>{create.isSuccess && <span className="subtle" role="status">Reward created. Find it below.</span>}</div></form></section>}
-    <h2 className="section-title">Your rewards</h2><div className="grid gap-5">{data.rewards.length ? data.rewards.map((reward) => <RewardEditor key={reward.rewardId} reward={reward} editable={admin && ready && reward.isManaged} />) : <div className="empty-state">No rewards loaded yet. Authorize the creator, then refresh from Twitch.</div>}</div>
-    <h2 className="section-title">Redemption queue <span className="subtle">· {pending.length} pending</span></h2><section className="panel">{pending.length ? <div className="grid gap-5">{pending.map((redemption) => <article key={redemption.redemptionId}><div className="panel-header"><div><h3>{data.rewards.find((reward) => reward.rewardId === redemption.rewardId)?.title || "Channel reward"}</h3><p>{redemption.userLogin} · {new Date(redemption.receivedAt).toLocaleString()}</p></div><span className="status">{redemption.actionState}</span></div>{redemption.input && <p>{redemption.input}</p>}<div className="actions"><button className="button primary" disabled={!manage || resolve.isPending} onClick={() => resolve.mutate({ redemptionId: redemption.redemptionId, status: "fulfilled" })}>Mark fulfilled</button><button className="button" disabled={!manage || resolve.isPending} onClick={() => resolve.mutate({ redemptionId: redemption.redemptionId, status: "canceled" })}>Cancel & refund</button></div><div className="rule" /></article>)}</div> : <div className="empty-state">You're caught up. New pending redemptions will appear here.</div>}</section>
+    <Panel className="reward-connection">
+      <div className="panel-header">
+        <h2>Creator permission</h2>
+        <StatusBadge good={ready}>
+          {!data.enabled ? "Connection disabled" : !data.configured ? "Creator setup needed" :
+            !data.authorized ? "Authorization needed" : data.eligible === false ? "Creator not eligible" :
+            ready ? "Authorized & eligible" : "Checking eligibility"}
+        </StatusBadge>
+      </div>
+      {!data.enabled
+        ? <p>Connect a Twitch Affiliate or Partner account to manage Channel Points.</p>
+        : !data.twitchAppConfigured ? <p>Save the Twitch application before authorizing rewards.</p>
+        : data.reason && <p>{data.reason}</p>}
+      {access.data.owner ? <div className="actions">
+        {!data.enabled ? <button className="button primary" disabled={configure.isPending} onClick={() => configure.mutate({ enabled: true })}>
+          {configure.isPending ? "Enabling…" : "Enable reward connection"}
+        </button> : <>
+          {data.twitchAppConfigured
+            ? <a className="button primary" href="/api/twitch/connect/broadcaster">{data.authorized ? "Review creator authorization" : "Authorize rewards on Twitch"}</a>
+            : <Link className="button primary" href="/dashboard/settings#twitch-connection">Set up Twitch</Link>}
+          <button className="button" disabled={configure.isPending} onClick={() => configure.mutate({ enabled: false })}>
+            {configure.isPending ? "Disabling…" : "Disable reward connection"}
+          </button>
+        </>}
+      </div> : !ready && <p className="subtle">Ask the creator to enable rewards and authorize their Twitch account.</p>}
+    </Panel>
+    {(ready || pending.length > 0) && <Panel className="reward-queue" aria-labelledby="queue-title">
+      <header className="panel-header">
+        <h2 id="queue-title">Redemption queue</h2>
+        <span className="subtle">{pending.length} pending</span>
+      </header>
+      {!pending.length && <p>You're caught up. New redemptions will appear here.</p>}
+      {pending.map((item) => {
+        const reward = data.rewards.find((reward) => reward.rewardId === item.rewardId);
+        const blocked = !ready ? "Reconnect Twitch rewards before reviewing this request."
+          : !manage ? "Your role can only view this request."
+          : item.actionState === "processing" ? "This request is already being processed."
+          : !reward ? "Refresh from Twitch to check whether this reward is still available."
+          : !reward.isManaged ? "Manage this redemption in the app that created the reward." : null;
+        const saving = resolve.isPending && resolve.variables.redemptionId === item.redemptionId;
+        return <article key={item.redemptionId}>
+          <div>
+            <h3>{reward?.title || "Channel reward"}</h3>
+            <p className="subtle">{item.userLogin} · {new Date(item.receivedAt).toLocaleString()} · {item.actionState}</p>
+            {item.input && <p>{item.input}</p>}
+            {blocked && <p className="subtle">{blocked}</p>}
+          </div>
+          <div className="actions">
+            <button className="button primary" disabled={!!blocked || resolve.isPending}
+              onClick={() => resolve.mutate({ redemptionId: item.redemptionId, status: "fulfilled" })}>
+              {saving && resolve.variables.status === "fulfilled" ? "Fulfilling…" : "Mark fulfilled"}
+            </button>
+            <button className="button" disabled={!!blocked || resolve.isPending}
+              onClick={() => resolve.mutate({ redemptionId: item.redemptionId, status: "canceled" })}>
+              {saving && resolve.variables.status === "canceled" ? "Refunding…" : "Cancel & refund"}
+            </button>
+          </div>
+        </article>;
+      })}
+    </Panel>}
+    {admin && <section className="panel" hidden={!ready}>
+      <h2>Create a reward</h2>
+      <p className="subtle mb-5">Choose a title and a points cost. You can add a chat reply after creating the reward.</p>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!ready || create.isPending) return;
+        const form = new FormData(event.currentTarget);
+        create.mutate({ title: value(form, "title"), prompt: value(form, "prompt"),
+          cost: Number(value(form, "cost")), userInputRequired: form.get("userInputRequired") === "on" });
+      }}>
+        <fieldset disabled={!ready || create.isPending} className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
+          <label className="field">Reward title<input name="title" maxLength={45} required placeholder="Hydrate the wolf" /></label>
+          <label className="field">Points cost<input name="cost" type="number" min={1} step={1} required defaultValue={100} /></label>
+          <label className="field full">Viewer prompt<input name="prompt" maxLength={200} placeholder="Optional instructions for your viewers" /></label>
+          <label className="checkbox"><input type="checkbox" name="userInputRequired" />Ask the viewer for a message</label>
+        </fieldset>
+        <div className="form-footer">
+          <button className="button primary" disabled={!ready || create.isPending}>{create.isPending && <InlineSpinner />}{create.isPending ? "Creating…" : "Create reward"}</button>
+          {create.isSuccess && <span className="subtle" role="status">Reward created. Find it below.</span>}
+        </div>
+      </form>
+    </section>}
+    {(ready || data.rewards.length > 0) && <>
+      <h2 className="section-title">Your rewards</h2>
+      <div className="grid gap-5">{data.rewards.length ? data.rewards.map((reward) =>
+        <RewardEditor key={reward.rewardId} reward={reward} editable={admin && ready && reward.isManaged} />
+      ) : <div className="empty-state">No rewards yet.</div>}</div>
+    </>}
   </>;
 }
 

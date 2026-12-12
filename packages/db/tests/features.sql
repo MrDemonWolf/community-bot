@@ -42,6 +42,15 @@ INSERT INTO feature_config (feature_id) VALUES ('fixture-feature');
 SELECT pg_temp.expect_failure($q$UPDATE feature_config SET version = 0 WHERE feature_id = 'fixture-feature'$q$, '23514');
 SELECT pg_temp.expect_failure($q$UPDATE feature_config SET config = '[]' WHERE feature_id = 'fixture-feature'$q$, '23514');
 
+INSERT INTO twitch_chat (id,kind,name,message) VALUES ('fixture-command','command','test-schedule','Tuesdays');
+INSERT INTO twitch_chat (id,kind,name,message,interval_minutes) VALUES ('fixture-timer','timer','Stretch','Take a break',15);
+SELECT pg_temp.expect_failure($q$INSERT INTO twitch_chat (id,kind,name,message,interval_minutes) VALUES ('duplicate-timer','timer','stretch','Test',1)$q$, '23505');
+SELECT pg_temp.expect_failure($q$UPDATE twitch_chat SET interval_minutes = 0 WHERE id = 'fixture-timer'$q$, '23514');
+SELECT pg_temp.expect_failure($q$UPDATE twitch_chat SET interval_minutes = 5 WHERE id = 'fixture-command'$q$, '23514');
+SELECT pg_temp.expect_failure($q$UPDATE twitch_chat SET name = '!bad' WHERE id = 'fixture-command'$q$, '23514');
+SELECT pg_temp.expect_failure($q$UPDATE twitch_chat SET message = repeat('a',501) WHERE id = 'fixture-command'$q$, '23514');
+SELECT pg_temp.expect_failure($q$UPDATE twitch_chat SET message = E'one\ntwo' WHERE id = 'fixture-timer'$q$, '23514');
+
 INSERT INTO reward_config (reward_id,title,cost) VALUES ('fixture-reward','Hydrate',100);
 SELECT pg_temp.expect_failure($q$UPDATE reward_config SET cost = 0 WHERE reward_id = 'fixture-reward'$q$, '23514');
 SELECT pg_temp.expect_failure($q$UPDATE reward_config SET title = repeat('a',46) WHERE reward_id = 'fixture-reward'$q$, '23514');

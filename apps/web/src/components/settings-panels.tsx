@@ -5,8 +5,9 @@ import { InlineSpinner } from "@/components/loading-state";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@community-bot/api/routers/index";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useId, useState } from "react";
+import { coreInput } from "@community-bot/api/validation";
+import type { BotNameSource } from "@community-bot/core/bot-name";
 import { trpc, trpcClient, queryClient } from "@/utils/trpc";
 
 export type Settings = inferRouterOutputs<AppRouter>["settings"]["get"];
@@ -14,56 +15,112 @@ type PresenceInput =
   inferRouterInputs<AppRouter>["settings"]["updateDiscordPresence"];
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
-export function CoreSettings({ settings }: { settings: Settings }) {
-  const router = useRouter();
+export function CoreSettings({ settings, onSaved }: { settings: Settings; onSaved?: () => void }) {
+  const errorId = useId();
+  const sourceId = useId();
+  const [draftSource, setDraftSource] = useState<BotNameSource | null>(null);
+  const [customName, setCustomName] = useState<string | null>(null);
+  const source = draftSource ?? settings.botNameSource;
+  const names = settings.botNames;
+  const nameHelp = {
+    auto: "Uses the Twitch bot first, then Discord.",
+    twitch: names?.twitch ? "Uses the linked Twitch bot account." : "Shows Community Bot until you connect your Twitch bot account.",
+    discord: names?.discord ? "Uses the verified Discord bot account." : "Shows Community Bot until you choose Join and the Discord bot connects.",
+    custom: "Your Twitch and Discord accounts keep their original names.",
+  };
+  const [invalid, setInvalid] = useState<{ name: string; message: string } | null>(null);
   const [message, setMessage] = useState("");
   const save = useMutation(
     trpc.settings.updateCore.mutationOptions({
       onSuccess: async () => {
-        setMessage("Saved. Your preferences are up to date.");
         await queryClient.invalidateQueries();
-        router.refresh();
+        if (onSaved) return onSaved();
+        setMessage("Saved. Your preferences are up to date.");
       },
     }),
   );
   return (
     <form
+      onChange={() => {
+        setMessage("");
+        setInvalid(null);
+        if (save.isError) save.reset();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         setMessage("");
         const form = new FormData(event.currentTarget);
-        save.mutate({
-          botName: text(form, "botName"),
+        const result = coreInput.safeParse({
+          botNameSource: source,
+          ...(source === "custom" ? { botName: text(form, "botName") } : {}),
           commandPrefix: text(form, "commandPrefix"),
           publicDescription: text(form, "publicDescription"),
           publicPageEnabled: form.get("publicPageEnabled") === "on",
         });
+        if (!result.success) {
+          const issue = result.error.issues[0]!;
+          const name = String(issue.path[0]);
+          setInvalid({ name, message: issue.message });
+          const field = event.currentTarget.elements.namedItem(name);
+          if (field instanceof HTMLElement) field.focus();
+          return;
+        }
+        setInvalid(null);
+        save.mutate(result.data);
       }}
     >
-      <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
-        <label className="field">
+      <div className="preference-fields">
+        <div className="field">
+          <label htmlFor={sourceId}>Bot name source</label>
+          <select
+            id={sourceId}
+            name="botNameSource"
+            value={source}
+            onChange={(event) => setDraftSource(event.target.value as BotNameSource)}
+            aria-describedby={sourceId + "-help"}
+          >
+            <option value="auto">Automatic</option>
+            <option value="twitch">Twitch bot{names?.twitch && ` · ${names.twitch}`}</option>
+            <option value="discord">Discord bot{names?.discord && ` · ${names.discord}`}</option>
+            <option value="custom">Custom name</option>
+          </select>
+          <small id={sourceId + "-help"} aria-live="polite">
+            {nameHelp[source]}{source === "auto" && <> Currently <strong>{names?.auto || "Community Bot"}</strong>.</>}
+          </small>
+        </div>
+        {source === "custom" && <label className="field">
           Bot display name
           <input
             name="botName"
-            defaultValue={settings.botName}
+            aria-invalid={invalid?.name === "botName" || undefined}
+            aria-describedby={invalid?.name === "botName" ? errorId : undefined}
+            value={customName ?? names?.custom ?? ""}
+            onChange={(event) => setCustomName(event.target.value)}
+            autoComplete="off"
             maxLength={40}
             required
           />
-        </label>
+        </label>}
         <label className="field">
           Command prefix
           <input
             name="commandPrefix"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={invalid?.name === "commandPrefix" || undefined}
+            aria-describedby={invalid?.name === "commandPrefix" ? errorId : undefined}
             defaultValue={settings.commandPrefix}
             maxLength={5}
             required
           />
-          <small>For example, ! turns uptime into !uptime.</small>
+          <small>Use 1–5 characters without spaces. Enter ! for !uptime.</small>
         </label>
         <label className="field full">
           Public channel description
           <textarea
             name="publicDescription"
+            aria-invalid={invalid?.name === "publicDescription" || undefined}
+            aria-describedby={invalid?.name === "publicDescription" ? errorId : undefined}
             defaultValue={settings.publicDescription}
             maxLength={280}
             placeholder="A little about your community."
@@ -75,17 +132,15 @@ export function CoreSettings({ settings }: { settings: Settings }) {
             name="publicPageEnabled"
             defaultChecked={settings.publicPageEnabled}
           />
-          Enable my public channel page
+          <span>Enable my public channel page<small>Show commands and connection status to viewers.</small></span>
         </label>
       </div>
+      {invalid && <p id={errorId} role="alert" className="notice error">{invalid.message}</p>}
       <Feedback error={save.error?.message} success={message} />
       <div className="form-footer">
         <button className="button primary" disabled={save.isPending}>
-          {save.isPending && <InlineSpinner />}{save.isPending ? "Saving…" : "Save preferences"}
+          {save.isPending && <InlineSpinner />}{save.isPending ? "Saving…" : onSaved ? "Save and continue to Discord →" : "Save preferences"}
         </button>
-        <span className="subtle">
-          Public pages show commands and connection status only.
-        </span>
       </div>
     </form>
   );
@@ -125,9 +180,8 @@ export function DiscordSettings({ settings }: { settings: Settings }) {
         }
       }}
     >
-      <p className="subtle">
-        Use your existing verified application. Community Bot uses the standard
-        server connection intent; presence and member intents are unnecessary.
+      <p className="subtle mb-5">
+        Use an existing Discord application. You can leave the presence and server member intents off.
       </p>
       <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
         <label className="field">
@@ -172,7 +226,7 @@ export function DiscordSettings({ settings }: { settings: Settings }) {
         <label className="field full">
           Discord application client secret
           <input type="password" name="clientSecret" aria-label="Discord application client secret" aria-describedby="discord-secret-help" autoComplete="new-password" placeholder={settings.discordOAuthConfigured ? "Saved securely · leave blank to keep" : "Optional · needed for personal Discord account linking"} />
-          <small id="discord-secret-help">From Developer Portal → OAuth2. Register your dashboard origin plus /api/identity/callback/discord as a redirect URL.</small>
+          <small id="discord-secret-help">Optional. Add this secret from OAuth2 in the Developer Portal to let staff link Discord.</small>
         </label>
         <label className="field full">Personal Discord account callback URL<input readOnly value={`${origin}/api/identity/callback/discord`} onFocus={(event) => event.target.select()} /><small>Select and copy this exact URL into your application's OAuth2 redirect URLs.</small></label>
       </div>
@@ -312,9 +366,8 @@ export function TwitchSettings({ settings }: { settings: Settings }) {
   );
   return (
     <div>
-      <p className="subtle">
-        One Twitch application, two separate accounts. Connect your creator
-        account first, then the account that sends chat messages.
+      <p className="subtle mb-5">
+        Save one Twitch application. Connect your channel as the creator, then sign in with the bot account that sends chat replies.
       </p>
       <form
         onSubmit={async (event) => {
@@ -395,7 +448,7 @@ export function TwitchSettings({ settings }: { settings: Settings }) {
             <h3>
               {role === "broadcaster" ? "1. Creator account" : "2. Bot account"}
             </h3>
-            <p className="subtle">
+            <p className="subtle mb-3">
               {settings[role].connected
                 ? `Connected as ${settings[role].login}`
                 : role === "bot"
@@ -419,7 +472,7 @@ export function TwitchSettings({ settings }: { settings: Settings }) {
                   disabled={disconnect.isPending}
                   onClick={() => disconnect.mutate({ role })}
                 >
-                  Disconnect
+                  Disconnect {role === "bot" ? "bot" : "creator"}
                 </button>
               )}
             </div>

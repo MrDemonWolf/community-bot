@@ -20,4 +20,7 @@
 **/*.log
 **/test-results
 **/playwright-report
+docs/research/
+tmp/
+temp/
 .DS_Store
