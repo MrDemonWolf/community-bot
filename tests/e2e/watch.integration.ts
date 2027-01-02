@@ -14,7 +14,7 @@ assert(originalFiles?.includes("compose.e2e.yaml"), "Start from the isolated bro
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const source = fileURLToPath(new URL("../../workers/common/src/lib.rs", import.meta.url));
-const devFiles = "compose.yaml:compose.dev.yaml";
+const devFiles = "compose.yaml:compose.watch.yaml";
 const services = ["discord", "twitch"] as const;
 const exec = promisify(execFile);
 const original = await readFile(source);
