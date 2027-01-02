@@ -100,7 +100,7 @@ assert.equal(paused, "t", "Provider connections and reward collection must stay 
 
 try {
   await waitFor(async () => { for (const service of services) await healthy(service); return true; }, "development workers become healthy");
-  watcher = spawn("docker", ["compose", "watch", "--no-up", ...services], {
+  watcher = spawn("docker", ["compose", "watch", ...services], {
     cwd: root, env: environment(devFiles), detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
   const record = (chunk: Buffer) => { watcherOutput = (watcherOutput + chunk.toString()).slice(-8000); };
