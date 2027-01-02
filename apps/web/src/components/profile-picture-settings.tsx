@@ -5,13 +5,14 @@ import { Check, CircleUserRound, ImageIcon, MessageCircle, Twitch, Upload } from
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, trpc } from "@/utils/trpc";
 import { Panel } from "./dashboard-ui";
-import ImageCropper from "./image-cropper";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { InlineSpinner, LoadingState } from "./loading-state";
 
 const labels = { default: "Use initials", twitch: "Use Twitch picture", discord: "Use Discord picture", custom: "Use saved upload" };
 const sourceNames = { default: "Initials", twitch: "Twitch", discord: "Discord", custom: "Saved upload" };
 const sourceIcons = { default: CircleUserRound, twitch: Twitch, discord: MessageCircle, custom: ImageIcon };
+const ImageCropper = dynamic(() => import("./image-cropper"));
 
 export default function ProfilePictureSettings() {
   const query = useQuery(trpc.profile.get.queryOptions());
@@ -28,7 +29,7 @@ export default function ProfilePictureSettings() {
   const upload = useMutation(trpc.profile.upload.mutationOptions({ onSuccess: async () => { setFile(null); await saved(); } }));
   const pending = select.isPending || upload.isPending;
   return <Panel id="profile-picture" aria-labelledby="profile-picture-title" className="scroll-mt-24">
-    <div className="panel-header"><div><h2 id="profile-picture-title">Your profile picture</h2><p>Choose how you appear in this dashboard.</p></div></div>
+    <div className="panel-header"><div><h2 id="profile-picture-title">Your profile picture</h2><p>Choose the picture shown with your account.</p></div></div>
     {query.isPending && <LoadingState label="Loading your picture…" kind="form" />}
     {query.error && <p role="alert" className="notice error">The profile picture could not be loaded. <button className="button" onClick={() => query.refetch()}>Try again</button></p>}
     {query.data && <>
@@ -52,7 +53,7 @@ export default function ProfilePictureSettings() {
         setFile(selected);
       }} />
       <p className="subtle profile-upload-help" id={`${id}-help`}>PNG, JPEG, or WebP, up to 10 MB. Crop before saving.</p>
-      <p className="subtle profile-accounts-help">Link Twitch or Discord in <Link href="/access">My accounts</Link> to use its picture here. Your provider profile stays unchanged.</p>
+      <p className="subtle profile-accounts-help">Link Twitch or Discord in <Link href="/access#linked-accounts">My accounts</Link> to use its picture here. Your provider profile stays unchanged.</p>
     </>}
     {(error || select.error) && <p className="notice error" role="alert">{error || select.error?.message}</p>}
     {message && <p className="notice success" role="status">{message}</p>}

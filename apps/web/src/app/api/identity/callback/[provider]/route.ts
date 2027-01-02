@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
     const response = new NextResponse(message, { status }); response.cookies.delete(cookieName); return response;
   };
   const session = await auth.api.getSession({ headers: req.headers });
-  if (!session?.user.emailVerified) return fail("Sign in with Google first.", 401);
+  if (!session?.user.emailVerified) return fail("Sign in first.", 401);
   let savedState: z.infer<typeof stateSchema>;
   try { savedState = stateSchema.parse(JSON.parse(req.cookies.get(cookieName)?.value ?? "")); }
   catch { return fail("Link expired. Start again from My access.", 400); }

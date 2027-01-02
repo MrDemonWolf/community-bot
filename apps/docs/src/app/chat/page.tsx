@@ -10,18 +10,19 @@ export default function Chat() {
       <p><strong>Viewer</strong> <code>!schedule</code></p>
       <p><strong>Your bot</strong> We’re live on Tuesdays at 7 PM Central.</p>
     </div>
-    <p className="example-note">The creator and <Link href="/features/">admins with Twitch access</Link> can manage both tools in Features. <Link href="/twitch/">Connect Twitch</Link> and choose Join before testing chat.</p>
+    <p className="example-note">The creator and <Link href="/features/">admins with Twitch access</Link> can open both tools from Overview. <Link href="/twitch/">Connect Twitch</Link> before testing chat.</p>
     <h2 id="commands">Add a command</h2>
     <ol>
-      <li>Open <strong>Features → Commands</strong> and choose <strong>Add command</strong>.</li>
+      <li>Open <strong>Features → Commands</strong>, choose your Twitch channel, then choose <strong>Add command</strong>.</li>
       <li>Enter <code>schedule</code>. The dashboard adds your prefix. Pick a name your other bots don’t answer.</li>
       <li>Write a one-line reply, turn on <strong>Enabled</strong> and choose <strong>Save command</strong>.</li>
       <li>From a viewer or creator account, type <code>!schedule</code> in your Twitch chat. Use your own prefix if you changed it.</li>
     </ol>
-    <p>Chat commands work offline too. Enabled command names appear on your public page if you’ve turned it on. Viewers can also use <code>!commands</code> when Twitch uptime commands are on.</p>
+    <p>Chat commands work offline too. Enabled command names for the primary channel appear on its public page if you’ve turned that page on. When Twitch uptime commands are on, viewers can use <code>!commands</code> in the primary channel. Secondary channels support custom replies and live timers only.</p>
+    <p><strong>During Shared Chat</strong>, the bot ignores commands mirrored from another channel. It sends replies, timer reminders and reward responses only to their own channel.</p>
     <h2 id="timers">Schedule a live reminder</h2>
     <ol>
-      <li>Open <strong>Features → Timers</strong> and choose <strong>Add timer</strong>.</li>
+      <li>Open <strong>Features → Timers</strong>, choose your Twitch channel, then choose <strong>Add timer</strong>.</li>
       <li>Give it a private name like <strong>Stretch break</strong>. Choose an interval from 1 to 1,440 minutes.</li>
       <li>Write the message viewers will see. Turn on <strong>Enabled</strong> and choose <strong>Save timer</strong>.</li>
     </ol>

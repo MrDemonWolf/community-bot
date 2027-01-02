@@ -1,7 +1,12 @@
-import type { Platform } from "@community-bot/core/permissions";
+import type { Platform, Role } from "@community-bot/core/permissions";
 import { Gamepad2, Radio } from "lucide-react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { InlineSpinner } from "./loading-state";
+
+export const roleNames: Record<Role, string> = {
+  admin: "Admin", moderator: "Mod", lead_moderator: "Legacy lead moderator",
+  viewer: "Viewer", vip: "VIP", subscriber: "Subscriber",
+};
 
 export function PageHeading({ eyebrow, title, description, actions }: {
   eyebrow?: string; title: ReactNode; description: ReactNode; actions?: ReactNode;

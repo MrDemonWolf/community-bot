@@ -84,15 +84,17 @@ export default function AppShell({ children, userName, botName: initialBotName, 
         {brand}
       </Link>
       <nav aria-label="Main navigation">
-        <div className="sidebar-primary">
-          {primary.map((item) => <NavigationLink key={item.id} item={item} active={pathname === item.href} />)}
+        <div className="sidebar-menu">
+          <div className="sidebar-primary">
+            {primary.map((item) => <NavigationLink key={item.id} item={item} active={pathname === item.href} />)}
+          </div>
+          {navigation.filter((item) => item.section === "tools").map((item) => <div key={item.id}>
+            <NavigationLink item={item} active={pathname === item.href} onNavigate={(event) => navigate(item, event)} />
+            {item.id === "settings" && onSettings && <nav className="settings-submenu" aria-label="Settings sections">
+              {settingsSections.map((section) => <a key={section.id} href={"#" + section.id} aria-current={selectedSetting === section.id ? "location" : undefined}>{section.label}</a>)}
+            </nav>}
+          </div>)}
         </div>
-        {navigation.filter((item) => item.section === "tools").map((item) => <div key={item.id}>
-          <NavigationLink item={item} active={pathname === item.href} onNavigate={(event) => navigate(item, event)} />
-          {item.id === "settings" && onSettings && <nav className="settings-submenu" aria-label="Settings sections">
-            {settingsSections.map((section) => <a key={section.id} href={"#" + section.id} aria-current={selectedSetting === section.id ? "location" : undefined}>{section.label}</a>)}
-          </nav>}
-        </div>)}
         <div className="sidebar-personal">
           {navigation.filter((item) => item.section === "account").map((item) => <NavigationLink key={item.id} item={item} active={pathname === item.href} />)}
         </div>

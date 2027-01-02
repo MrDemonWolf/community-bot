@@ -7,25 +7,30 @@ import { promisify } from "node:util";
 
 // Run on the CI host after browser fixtures are restored, never inside a worker.
 assert.equal(process.env.CI, "true", "Compose Watch proof is CI-only");
-assert.equal(process.env.COMPOSE_PROJECT_NAME, "community-bot-e2e", "Use only the disposable CI project");
+const project = process.env.COMPOSE_PROJECT_NAME;
+assert(project && /^community-bot-e2e(?:-[a-z0-9]+)*$/.test(project), "Use only a disposable E2E project");
 const originalFiles = process.env.COMPOSE_FILE;
 assert(originalFiles?.includes("compose.e2e.yaml"), "Start from the isolated browser-test stack");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const source = fileURLToPath(new URL("../../packages/core/src/commands.ts", import.meta.url));
-const guestSource = "/app/packages/core/src/commands.ts";
+const source = fileURLToPath(new URL("../../workers/common/src/lib.rs", import.meta.url));
 const devFiles = "compose.yaml:compose.dev.yaml";
 const services = ["discord", "twitch"] as const;
 const exec = promisify(execFile);
 const original = await readFile(source);
 const originalStat = await stat(source);
-const marker = `\n// compose-watch-proof-${process.pid}-${Date.now()}\n`;
+const heartbeatDetail = ".bind(detail.unwrap_or_default())";
+const marker = `compose-watch-${process.pid}-${Date.now()}`;
+const sourceText = original.toString("utf8");
+assert.equal(sourceText.split(heartbeatDetail).length, 2, "Expected one shared heartbeat detail binding");
+const updatedSource = sourceText.replace(heartbeatDetail, `.bind(format!("${marker} {}", detail.unwrap_or_default()))`);
 let watcher: ChildProcess | undefined;
 let watcherOutput = "";
 let changed = false;
+let rebuilt: Map<string, string> | undefined;
 
 function environment(files: string) {
-  return { ...process.env, COMPOSE_PROJECT_NAME: "community-bot-e2e", COMPOSE_FILE: files };
+  return { ...process.env, COMPOSE_PROJECT_NAME: project, COMPOSE_FILE: files };
 }
 
 async function docker(args: string[], files = devFiles, timeout = 30_000) {
@@ -33,7 +38,7 @@ async function docker(args: string[], files = devFiles, timeout = 30_000) {
   return result.stdout.trim();
 }
 
-async function waitFor(check: () => Promise<boolean>, label: string, timeout = 90_000) {
+async function waitFor(check: () => Promise<boolean>, label: string, timeout = 240_000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (watcher && (watcher.exitCode !== null || watcher.signalCode !== null)) throw new Error("Compose Watch exited unexpectedly");
@@ -58,11 +63,18 @@ async function state(id: string) {
 
 async function healthy(service: (typeof services)[number]) {
   const path = service === "discord" ? "/healthz" : "/health";
-  await docker(["compose", "exec", "-T", service, "bun", "-e", `const r=await fetch('http://127.0.0.1:3003${path}',{signal:AbortSignal.timeout(4000)});if(!r.ok)process.exit(1)`]);
+  await docker(["compose", "exec", "-T", service, "curl", "--fail", "--silent", "--max-time", "4", `http://127.0.0.1:3003${path}`]);
 }
 
-async function hasMarker(service: (typeof services)[number], expected: boolean) {
-  await docker(["compose", "exec", "-T", service, "bun", "-e", `const text=await Bun.file(${JSON.stringify(guestSource)}).text();if(text.includes(${JSON.stringify(marker.trim())})!==${expected})process.exit(1)`]);
+async function workersRebuilt(previous: ReadonlyMap<string, string>, markerPresent: boolean) {
+  for (const service of services) {
+    if (await container(service) === previous.get(service)) return false;
+    await healthy(service);
+  }
+  const heartbeat = await docker(["compose", "exec", "-T", "postgres", "psql", "-U", "community_bot", "-d", "community_bot", "-Atc",
+    `SELECT count(*) = 2 FROM runtime WHERE (position('${marker}' in detail) > 0) = ${markerPresent}
+      AND ((service = 'discord' AND state = 'disconnected') OR (service = 'twitch' AND state = 'stopped'))`], originalFiles);
+  return heartbeat === "t";
 }
 
 async function stopWatcher() {
@@ -87,7 +99,6 @@ const paused = await docker(["compose", "exec", "-T", "postgres", "psql", "-U", 
 assert.equal(paused, "t", "Provider connections and reward collection must stay disabled");
 
 try {
-  await docker(["compose", "up", "--build", "-d", "--no-deps", ...services], devFiles, 600_000);
   await waitFor(async () => { for (const service of services) await healthy(service); return true; }, "development workers become healthy");
   watcher = spawn("docker", ["compose", "watch", "--no-up", ...services], {
     cwd: root, env: environment(devFiles), detached: true, stdio: ["ignore", "pipe", "pipe"],
@@ -98,26 +109,12 @@ try {
   await new Promise<void>((resolve, reject) => { watcher!.once("spawn", () => resolve()); watcher!.once("error", reject); });
   await waitFor(async () => /watch enabled/i.test(watcherOutput), "Compose Watch is ready", 45_000);
   await sleep(1000);
-  const before = new Map<string, { id: string; startedAt: string }>();
-  for (const service of services) {
-    await healthy(service);
-    const id = await container(service);
-    before.set(service, { id, startedAt: (await state(id)).startedAt });
-  }
+  const before = new Map(await Promise.all(services.map(async (service) => [service, await container(service)] as const)));
   changed = true;
-  await writeFile(source, Buffer.concat([original, Buffer.from(marker)]));
-  await waitFor(async () => {
-    for (const service of services) {
-      const prior = before.get(service)!;
-      if (await container(service) !== prior.id) return false;
-      const current = await state(prior.id);
-      if (!current.running || current.startedAt === prior.startedAt) return false;
-      await hasMarker(service, true);
-      await healthy(service);
-    }
-    return true;
-  }, "shared source syncs and restarts both healthy workers");
-  console.log("PASS: host Compose Watch synchronized shared source and restarted both healthy workers");
+  await writeFile(source, updatedSource);
+  await waitFor(() => workersRebuilt(before, true), "rebuilt Rust workers publish the marker in both heartbeats");
+  rebuilt = new Map(await Promise.all(services.map(async (service) => [service, await container(service)] as const)));
+  console.log("PASS: both rebuilt Rust workers published the shared-source marker in PostgreSQL");
 } catch (error) {
   if (watcherOutput) console.error(watcherOutput);
   throw error;
@@ -126,8 +123,9 @@ try {
     if (changed) {
       await writeFile(source, original);
       assert.deepEqual(await readFile(source), original, "Source bytes must be restored exactly");
-      if (watcher && watcher.exitCode === null && watcher.signalCode === null) {
-        await waitFor(async () => { for (const service of services) { await hasMarker(service, false); await healthy(service); } return true; }, "restored source syncs back into both workers", 30_000);
+      if (rebuilt && watcher && watcher.exitCode === null && watcher.signalCode === null) {
+        const changedWorkers = rebuilt;
+        await waitFor(() => workersRebuilt(changedWorkers, false), "restored Rust workers publish heartbeats without the marker");
       }
       const restoredStat = await stat(source);
       assert.equal(restoredStat.mode, originalStat.mode, "Source permissions must remain unchanged");

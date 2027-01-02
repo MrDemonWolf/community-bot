@@ -349,7 +349,7 @@ export function DiscordPresence({ settings }: { settings: Settings }) {
   );
 }
 
-export function TwitchSettings({ settings }: { settings: Settings }) {
+export function TwitchSettings({ settings, fromSetup = false }: { settings: Settings; fromSetup?: boolean }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -440,6 +440,7 @@ export function TwitchSettings({ settings }: { settings: Settings }) {
           OAuth redirect URL: <code>{origin}/api/twitch/callback</code>
         </p>
         <label className="field">Personal Twitch account callback URL<input readOnly value={`${origin}/api/identity/callback/twitch`} onFocus={(event) => event.target.select()} /><small>Register this additional redirect URL in the same Twitch application so staff can link their own accounts.</small></label>
+        <label className="field">Secondary Twitch channels callback URL<input readOnly value={`${origin}/api/twitch/channel/callback`} onFocus={(event) => event.target.select()} /><small>Register this redirect if other broadcasters will authorize their channels.</small></label>
       </form>
       <div className="rule" />
       <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
@@ -457,7 +458,7 @@ export function TwitchSettings({ settings }: { settings: Settings }) {
             </p>
             <div className="actions">
               {settings.twitchAppConfigured ? (
-                <a className="button" href={`/api/twitch/connect/${role}`}>
+                <a className="button" href={`/api/twitch/connect/${role}${fromSetup ? "" : "?returnTo=settings"}`}>
                   {settings[role].connected ? "Reconnect" : "Connect"}{" "}
                   {role === "bot" ? "bot" : "creator"}
                 </a>

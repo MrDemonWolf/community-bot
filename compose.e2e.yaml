@@ -19,6 +19,8 @@ services:
     build:
       context: .
       target: web
+      args:
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
     environment:
       DATABASE_URL: postgresql://community_bot:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/community_bot
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY}

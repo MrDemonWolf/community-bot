@@ -28,9 +28,10 @@ export function featureEnabled(id: FeatureId, states: readonly FeatureState[], p
 export function featureConfig(id: FeatureId, states: readonly FeatureState[], platform: Platform) {
   return featureConfigSchemas[id].parse(states.find((state) => state.featureId === `${platform}.${id}`)?.config ?? {});
 }
-export const TWITCH_BOT_SCOPES = ["user:read:chat", "user:write:chat"] as const;
+export const TWITCH_BOT_SCOPES = ["user:read:chat", "user:write:chat", "user:bot"] as const;
 export function twitchCreatorScopes(settings: { channelPointsEnabled: boolean; permissionSyncTwitch: boolean }): string[] {
   return [
+    "channel:bot",
     ...(settings.channelPointsEnabled ? ["channel:manage:redemptions"] : []),
     ...(settings.permissionSyncTwitch ? ["moderation:read", "channel:read:vips", "channel:read:subscriptions"] : []),
   ];

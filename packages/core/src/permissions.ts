@@ -4,7 +4,7 @@ export const ROLES = ["viewer", "subscriber", "vip", "moderator", "lead_moderato
 export type Role = (typeof ROLES)[number];
 export const CAPABILITIES = [
   "dashboard:view", "bot:mute", "bot:connect", "presence:manage", "features:manage",
-  "redemptions:view", "redemptions:manage", "integrations:manage", "access:manage", "workspace:manage",
+  "redemptions:view", "redemptions:manage", "moderators:manage", "integrations:manage", "access:manage", "workspace:manage",
   "command:public", "command:subscriber", "command:vip", "command:moderator", "command:lead_moderator", "command:admin",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -20,7 +20,7 @@ const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
   vip: ["command:vip"],
   moderator,
   lead_moderator: lead,
-  admin: [...lead, "features:manage", "presence:manage", "command:admin"],
+  admin: [...lead, "features:manage", "presence:manage", "moderators:manage", "command:admin"],
 };
 
 export function canAccess(subject: Subject, capability: Capability, platform?: Platform): boolean {

@@ -17,9 +17,9 @@ export const featuresRouter = router({
       custom: twitch ? await twitchCommandNames() : [],
     };
   }),
-  list: protectedProcedure.query(async () => {
+  list: protectedProcedure.query(async ({ ctx }) => {
     const [states, settings] = await Promise.all([getFeatureConfigs(), getSettings()]);
-    return FEATURES.flatMap((feature) => feature.platforms.map((platform) => ({
+    return FEATURES.flatMap((feature) => feature.platforms.filter((platform) => canAccess(ctx.access, "dashboard:view", platform)).map((platform) => ({
       setupRequired: feature.id === "channel-points" && !settings.channelPointsEnabled,
       ...feature, platform, enabled: featureEnabled(feature.id, states, platform), config: featureConfig(feature.id, states, platform),
     })));

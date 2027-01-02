@@ -5,11 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Access from "./access";
 
-export default async function AccessPage() {
+export default async function AccessPage({ searchParams }: { searchParams: Promise<{ channel?: string | string[] }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user?.emailVerified) redirect("/login");
   const settings = await getSettings();
-  return <Access userName={session.user.name} configured={{
+  const { channel } = await searchParams;
+  return <Access email={session.user.email} channelAuthorized={channel === "authorized"} publicPageEnabled={settings.publicPageEnabled} configured={{
     twitch: Boolean(identityApp("twitch", settings)),
     discord: Boolean(identityApp("discord", settings)),
   }} />;

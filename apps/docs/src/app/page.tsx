@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function Start() {
   return <>
     <h1>Run your first chat command</h1>
-    <p className="lead">Set up Community Bot for one creator. Start with Twitch or Discord and connect the other whenever you’re ready.</p>
+    <p className="lead">Connect one Twitch channel or Discord server first. You can add other channels and servers to the same community later.</p>
     <div className="chat-example" role="group" aria-label="Example Twitch conversation">
       <p><strong>Viewer</strong> <code>!uptime</code></p>
       <p><strong>Your bot</strong> Bot uptime: 2h 14m.</p>
@@ -32,19 +32,21 @@ export default function Start() {
     <div className="callout"><p><strong>Saved does not mean connected.</strong> Saving credentials prepares the bot. Join asks the worker to connect. Its fresh heartbeat confirms it actually connected.</p></div>
     <h2>Make chat your own</h2>
     <p>Give viewers a reply to <code>!schedule</code> or post a reminder while you’re live. <Link href="/chat/">Set up Twitch commands and timers</Link> alongside Fossabot.</p>
+    <h2>Invite your team</h2>
+    <p>Viewers can sign in to manage their own profile and linked accounts. The owner controls credentials, connections and Admin appointments. Admins can manage Mods. <Link href="/features/">Set up staff access</Link> before sharing bot controls.</p>
     <details><summary>How do I change the name on my dashboard?</summary>
       <p>Open <strong>Settings → Preferences → Bot name source</strong>. Automatic uses the Twitch bot name first, then the Discord bot name after its first successful connection. Until a name is available, you’ll see Community Bot.</p>
       <p>To choose one account, select <strong>Twitch bot</strong> or <strong>Discord bot</strong>. To type your own label, select <strong>Custom name</strong>. Save your preferences to update the dashboard and your public page. Your chat accounts keep their names.</p>
     </details>
     <details><summary>What runs where?</summary>
     <table><thead><tr><th>Part</th><th>Job</th></tr></thead><tbody>
-      <tr><td><code>apps/web</code></td><td>Private owner dashboard and optional public channel page.</td></tr>
-      <tr><td><code>apps/discord</code></td><td>Your Discord connection and presence.</td></tr>
-      <tr><td><code>apps/twitch</code></td><td>Your Twitch chat connection, commands and live timers.</td></tr>
+      <tr><td><code>apps/web</code></td><td>Next.js staff dashboard, private Viewer accounts and optional public channel page.</td></tr>
+      <tr><td><code>workers/discord</code></td><td>One Rust worker for Discord presence, server commands and selected announcements.</td></tr>
+      <tr><td><code>workers/twitch</code></td><td>One Rust worker for Twitch chat, live timers and primary channel rewards.</td></tr>
       <tr><td>PostgreSQL</td><td>Settings, encrypted tokens, login sessions, and service heartbeats.</td></tr>
       <tr><td><code>apps/docs</code></td><td>This public guide. No database or private credentials needed.</td></tr>
     </tbody></table>
-    <p>The app uses Better-T-Stack: Next.js, TypeScript, tRPC, Better Auth, Drizzle, PostgreSQL, Bun, and Turborepo.</p>
+    <p>The dashboard uses TypeScript, tRPC, Better Auth and Drizzle. Both workers read settings from PostgreSQL.</p>
     </details>
     <h2 id="previous-version">Coming from the previous version?</h2>
     <p>This guide covers the single-creator rewrite. Some older tools, including giveaways and song requests, belong to the <a href="https://github.com/MrDemonWolf/community-bot/tree/6cea493/apps/docs/content/docs">archived guide</a>. Keep your other bots running for those features.</p>

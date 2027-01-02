@@ -5,10 +5,18 @@ test("platform roles never cross platforms or grant owner settings", () => {
   const subject: Subject = { owner: false, grants: [{ platform: "twitch", role: "admin", source: "test" }] };
   expect(canAccess(subject, "features:manage", "twitch")).toBe(true);
   expect(canAccess(subject, "features:manage", "discord")).toBe(false);
+  expect(canAccess(subject, "moderators:manage", "twitch")).toBe(true);
+  expect(canAccess(subject, "moderators:manage", "discord")).toBe(false);
   expect(canAccess(subject, "integrations:manage", "twitch")).toBe(false);
   expect(canAccess(subject, "access:manage", "twitch")).toBe(false);
   expect(canAccess(subject, "features:manage")).toBe(false);
   expect(canAccess(subject, "dashboard:view")).toBe(true);
+});
+test("legacy lead grants retain operational access without becoming administrator grants", () => {
+  const subject: Subject = { owner: false, grants: [{ platform: "twitch", role: "lead_moderator", source: "test" }] };
+  expect(canAccess(subject, "bot:connect", "twitch")).toBe(true);
+  expect(canAccess(subject, "moderators:manage", "twitch")).toBe(false);
+  expect(canAccess(subject, "features:manage", "twitch")).toBe(false);
 });
 test("perks stay separate from management and expired evidence fails closed", () => {
   const subject: Subject = { owner: false, grants: [{ platform: "twitch", role: "vip", source: "test" }] };

@@ -4,8 +4,10 @@ node_modules
 .pnp.js
 
 # Build outputs
+/target/
 dist
 build
+/target/
 *.tsbuildinfo
 .next
 apps/docs/out

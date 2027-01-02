@@ -1,9 +1,8 @@
+# syntax=docker/dockerfile:1.19
 FROM oven/bun:1.4.3-alpine AS manifests
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY apps/web/package.json apps/web/package.json
-COPY apps/discord/package.json apps/discord/package.json
-COPY apps/twitch/package.json apps/twitch/package.json
 COPY apps/docs/package.json apps/docs/package.json
 COPY packages/api/package.json packages/api/package.json
 COPY packages/auth/package.json packages/auth/package.json
@@ -18,7 +17,8 @@ FROM manifests AS installed
 RUN bun install --frozen-lockfile
 
 FROM installed AS dependencies
-COPY . .
+COPY --exclude=workers --exclude=Cargo.* --exclude=rust-toolchain.toml \
+    --exclude=Dockerfile --exclude=.github . .
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM dependencies AS migrate
@@ -27,7 +27,8 @@ CMD ["bun", "run", "db:migrate"]
 FROM node:22-alpine AS web-source
 WORKDIR /app
 COPY --from=installed /app ./
-COPY . .
+COPY --exclude=workers --exclude=Cargo.* --exclude=rust-toolchain.toml \
+    --exclude=Dockerfile --exclude=.github --exclude=tests . .
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM web-source AS dev-web
@@ -60,22 +61,6 @@ USER node
 EXPOSE 3001
 CMD ["node", "apps/web/server.js"]
 
-FROM dependencies AS discord-build
-RUN bun run --cwd apps/discord build
-
-FROM manifests AS discord-dependencies
-RUN bun install --frozen-lockfile --production --ignore-scripts --linker hoisted --filter discord
-
-FROM oven/bun:1.4.3-alpine AS discord
-WORKDIR /app/apps/discord
-COPY --from=discord-dependencies --chown=bun:bun /app/node_modules /app/node_modules
-COPY --from=discord-build --chown=bun:bun /app/apps/discord/dist ./dist
-ENV NODE_ENV=production PORT=3003
-USER bun
-STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:3003/healthz',{signal:AbortSignal.timeout(4000)});process.exit(r.ok?0:1)"]
-CMD ["bun", "run", "dist/index.mjs"]
-
 FROM mcr.microsoft.com/playwright:v1.64.1-noble AS e2e
 WORKDIR /app
 # The browser runner needs only Playwright, not the application dependency tree.
@@ -87,18 +72,40 @@ COPY tests/e2e ./tests/e2e
 ENV CI=true
 CMD ["node", "node_modules/@playwright/test/cli.js", "test", "--config=tests/e2e/playwright.config.ts"]
 
-FROM dependencies AS twitch-build
-RUN bun run --cwd apps/twitch build
+# Match rust-toolchain.toml. Keep compiled dependencies in an exportable layer.
+FROM rust:1.99.0-bookworm AS rust-dependencies
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY workers/common/Cargo.toml workers/common/Cargo.toml
+COPY workers/discord/Cargo.toml workers/discord/Cargo.toml
+COPY workers/twitch/Cargo.toml workers/twitch/Cargo.toml
+ARG CARGO_BUILD_JOBS=2
+RUN mkdir -p workers/common/src workers/discord/src workers/twitch/src \
+    && touch workers/common/src/lib.rs \
+    && printf 'fn main() {}\n' | tee workers/discord/src/main.rs > workers/twitch/src/main.rs \
+    && cargo build --release --locked --jobs "$CARGO_BUILD_JOBS" --bin community-bot-discord --bin community-bot-twitch \
+    && cargo clean --release -p community-bot-worker -p community-bot-discord -p community-bot-twitch
 
-FROM manifests AS twitch-dependencies
-RUN bun install --frozen-lockfile --production --ignore-scripts --linker hoisted --filter twitch
+FROM rust-dependencies AS rust-build
+COPY workers/ ./workers/
+RUN cargo build --release --locked --jobs "$CARGO_BUILD_JOBS" --bin community-bot-discord --bin community-bot-twitch \
+    && install -sD target/release/community-bot-discord /out/community-bot-discord \
+    && install -sD target/release/community-bot-twitch /out/community-bot-twitch
 
-FROM oven/bun:1.4.3-alpine AS twitch
-WORKDIR /app/apps/twitch
-COPY --from=twitch-dependencies --chown=bun:bun /app/node_modules /app/node_modules
-COPY --from=twitch-build --chown=bun:bun /app/apps/twitch/dist ./dist
-ENV NODE_ENV=production PORT=3003
-USER bun
+FROM debian:bookworm-slim AS worker-runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+ENV PORT=3003
+USER 65534:65534
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:3003/health',{signal:AbortSignal.timeout(4000)});process.exit(r.ok?0:1)"]
-CMD ["bun", "run", "dist/index.mjs"]
+
+FROM worker-runtime AS discord
+COPY --from=rust-build /out/community-bot-discord /usr/local/bin/community-bot-discord
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s CMD ["curl", "--fail", "--silent", "--max-time", "4", "http://127.0.0.1:3003/healthz"]
+CMD ["community-bot-discord"]
+
+FROM worker-runtime AS twitch
+COPY --from=rust-build /out/community-bot-twitch /usr/local/bin/community-bot-twitch
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s CMD ["curl", "--fail", "--silent", "--max-time", "4", "http://127.0.0.1:3003/health"]
+CMD ["community-bot-twitch"]

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deploy:
-        description: Queue a production Dokploy deployment of the current main commit
+        description: Queue Dokploy's configured branch after CI passes for current main
         type: boolean
         required: true
         default: false
@@ -39,16 +39,22 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, urllib.parse, urllib.request
+
+          class DirectRequestOnly(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
           values = {key: os.environ.get(key, '') for key in ('DOKPLOY_URL', 'DOKPLOY_API_KEY', 'DOKPLOY_COMPOSE_ID')}
           if not all(values.values()):
               raise SystemExit('Configure the three Dokploy environment secrets before deploying.')
           origin = values['DOKPLOY_URL'].rstrip('/')
-          if urllib.parse.urlparse(origin).scheme != 'https':
-              raise SystemExit('DOKPLOY_URL must use HTTPS.')
+          parsed = urllib.parse.urlparse(origin)
+          if parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None or parsed.query or parsed.fragment:
+              raise SystemExit('DOKPLOY_URL must be an HTTPS URL without credentials, a query, or a fragment.')
           request = urllib.request.Request(origin + '/api/compose.deploy', method='POST',
               data=json.dumps({'composeId': values['DOKPLOY_COMPOSE_ID'], 'title': 'GitHub Actions ' + os.environ['GITHUB_SHA'][:12]}).encode(),
               headers={'Content-Type': 'application/json', 'x-api-key': values['DOKPLOY_API_KEY']})
-          with urllib.request.urlopen(request, timeout=30) as response:
+          with urllib.request.build_opener(DirectRequestOnly()).open(request, timeout=30) as response:
               if response.status != 200:
                   raise SystemExit('Dokploy did not accept the deployment request.')
           print('Deployment queued. Verify its result and runtime health in Dokploy.')

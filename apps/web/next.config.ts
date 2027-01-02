@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { buildRevision } from "./build-revision";
 
 const nextConfig: NextConfig = {
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   output: "standalone",
   outputFileTracingRoot: resolve(import.meta.dirname, "../.."),
   typedRoutes: true,

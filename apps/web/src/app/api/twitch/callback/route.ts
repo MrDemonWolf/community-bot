@@ -13,6 +13,7 @@ const cookieSchema = z.object({
   state: z.string(),
   clientId: z.string(),
   sessionId: z.string(),
+  returnTo: z.enum(["setup", "settings", "rewards", "staff"]).default("setup"),
 });
 const tokenSchema = z.object({
   access_token: z.string().min(1),
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
     return res;
   };
   const session = await auth.api.getSession({ headers: req.headers });
-  if (!session || !isOwner(session.user)) return fail("Unauthorized", 401);
+  if (!session || !(await isOwner(session.user))) return fail("Unauthorized", 401);
   let cookie: z.infer<typeof cookieSchema>;
   try {
     cookie = cookieSchema.parse(
@@ -71,6 +72,7 @@ export async function GET(req: NextRequest) {
   try {
     const tokenRes = await fetch("https://id.twitch.tv/oauth2/token", {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -135,9 +137,13 @@ export async function GET(req: NextRequest) {
       attempt,
     );
     if (!saved) return fail("This Twitch connection was canceled, superseded, or changed. Start again.", 409);
-    const res = NextResponse.redirect(
-      env.BETTER_AUTH_URL + "/setup?connected=" + role,
-    );
+    const path = {
+      setup: "/setup", settings: "/dashboard/settings#twitch-connection",
+      rewards: "/dashboard/rewards", staff: "/dashboard/access",
+    }[cookie.returnTo];
+    const redirect = new URL(path, env.BETTER_AUTH_URL);
+    redirect.searchParams.set("connected", role);
+    const res = NextResponse.redirect(redirect);
     res.cookies.delete(STATE_COOKIE);
     return res;
   } catch {

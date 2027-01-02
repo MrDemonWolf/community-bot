@@ -21,7 +21,8 @@ describe("platform-scoped dashboard navigation", () => {
     const links = destinations({ owner: false, grants: [{ platform: "discord", role: "admin", source: "test" }] });
     expect(links).toContain("/dashboard/features");
     expect(links).toContain("/dashboard/settings");
-    for (const route of ["/dashboard/rewards", "/dashboard/access", "/setup"]) expect(links).not.toContain(route);
+    expect(links).toContain("/dashboard/access");
+    for (const route of ["/dashboard/rewards", "/setup"]) expect(links).not.toContain(route);
   });
   test("a Twitch moderator gets the queue and personal settings without administration", () => {
     const links = destinations({ owner: false, grants: [{ platform: "twitch", role: "moderator", source: "test" }] });
@@ -40,16 +41,17 @@ describe("settings section permissions", () => {
   test("the creator can reach every personal and workspace section", () => {
     expect(settingsSectionsFor({ owner: true, grants: [] }).map((section) => section.id)).toEqual([
       "profile-picture", "appearance", "preferences", "discord-presence", "discord-connection", "twitch-connection",
+      "discord-announcements", "twitch-channels",
     ]);
   });
   test("Discord admins have personal settings and presence without credentials", () => {
     expect(settingsSectionsFor({ owner: false, grants: [{ platform: "discord", role: "admin", source: "test" }] }).map((section) => section.id)).toEqual([
-      "profile-picture", "appearance", "discord-presence",
+      "profile-picture", "appearance", "discord-presence", "discord-announcements",
     ]);
   });
-  test("Twitch moderators have only personal settings", () => {
+  test("Twitch Mods get personal settings and Twitch channel mute controls", () => {
     expect(settingsSectionsFor({ owner: false, grants: [{ platform: "twitch", role: "moderator", source: "test" }] }).map((section) => section.id)).toEqual([
-      "profile-picture", "appearance",
+      "profile-picture", "appearance", "twitch-channels",
     ]);
   });
   test("unmapped accounts have no dashboard settings destination", () => {

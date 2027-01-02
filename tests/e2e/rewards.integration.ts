@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 assert.equal(process.env.REWARDS_TEST, "true", "Use only a disposable PostgreSQL fixture database");
 assert.equal(process.env.NODE_ENV, "development");
 const { db } = await import("../../packages/db/src/index");
-const { recordRedemption, getPendingRedemptions, claimRedemption, completeRedemption } = await import("../../packages/db/src/features");
+const { recordRedemption, getPendingRedemptions, claimRedemption, claimManualRedemption, completeRedemption } = await import("../../packages/db/src/features");
 const { getSettings } = await import("../../packages/db/src/settings");
 const settings = await getSettings();
 assert.ok(!settings.twitchEnabled && !settings.discordEnabled, "Workers must remain disabled");
@@ -16,7 +16,8 @@ const ids = Array.from({ length: 51 }, (_, i) => prefix + "-manual-" + i);
 const actionId = prefix + "-action";
 const failedId = prefix + "-failed";
 const foreignId = prefix + "-foreign";
-const allIds = [...ids, actionId, failedId, foreignId];
+const manualId = prefix + "-manual-claim";
+const allIds = [...ids, actionId, failedId, foreignId, manualId];
 const base = { broadcasterId, userId: "123456", login: "fixture-viewer", status: "pending" as const, input: "fixture" };
 
 try {
@@ -40,6 +41,13 @@ try {
   assert.equal(await claimRedemption(failedId), null, "Uncertain sends must not retry automatically");
   assert.deepEqual(await getPendingRedemptions(broadcasterId, [actionReward]), []);
   assert.equal((await db.$client.query('SELECT count(*)::int AS count FROM redemption WHERE reward_id=$1 AND status=\'pending\'', [manualReward])).rows[0].count, 51, "Manual redemption queue must remain intact");
+  await recordRedemption({ ...base, redemptionId: manualId, rewardId: manualReward });
+  const stale = await claimManualRedemption(manualId, broadcasterId);
+  assert.ok(stale);
+  const current = { broadcasterId, claimedAt: new Date(stale.claimedAt.getTime() + 1000) };
+  await db.$client.query("UPDATE redemption SET handled_at = $1 WHERE redemption_id = $2", [current.claimedAt, manualId]);
+  assert.equal(await completeRedemption(manualId, "failed", undefined, stale), null, "A stale manual claim cannot overwrite newer processing evidence");
+  assert.equal((await completeRedemption(manualId, "sent", "fulfilled", current))?.status, "fulfilled", "Only the current manual claim can complete");
   console.log("Redemption deduplication, actionable queue filtering, concurrent claims, terminal actions and creator isolation passed");
 } finally {
   await db.$client.query('DELETE FROM redemption WHERE redemption_id=ANY($1::text[])', [allIds]);

@@ -13,9 +13,10 @@ type Item = inferRouterOutputs<AppRouter>["twitchChat"]["list"]["items"][number]
 type Editor = { action: "Add" } | { action: "Edit" | "Delete"; row: Item };
 const keyOf = ({ id, version }: Item) => ({ id, version });
 
-export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
+export default function ChatTools({ kind, channelId, channelName }: { kind: TwitchChatInput["kind"]; channelId?: string; channelName?: string }) {
   const command = kind === "command";
-  const query = useQuery(trpc.twitchChat.list.queryOptions(kind));
+  const input = channelId ? { kind, channelId } : kind;
+  const query = useQuery(trpc.twitchChat.list.queryOptions(input));
   const [editor, setEditor] = useState<Editor | null>(null);
   const [feedback, setFeedback] = useState("");
   const [issue, setIssue] = useState<{ field: string; message: string } | null>(null);
@@ -23,8 +24,8 @@ export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
   const row = editor && "row" in editor ? editor.row : undefined;
   const deleting = editor?.action === "Delete";
   const refresh = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: trpc.twitchChat.list.queryKey(kind) }),
-    queryClient.invalidateQueries({ queryKey: trpc.features.commandReference.queryKey() }),
+    queryClient.invalidateQueries({ queryKey: trpc.twitchChat.list.queryKey(input) }),
+    ...(channelId ? [] : [queryClient.invalidateQueries({ queryKey: trpc.features.commandReference.queryKey() })]),
   ]);
   async function complete(message: string) {
     await refresh();
@@ -60,7 +61,7 @@ export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (deleting && row) return remove.mutate(keyOf(row));
+    if (deleting && row) return remove.mutate({ ...keyOf(row), ...(channelId ? { channelId } : {}) });
     const data = new FormData(event.currentTarget);
     let name = String(data.get("name")).trim();
     if (command && name.startsWith(prefix) && /^[^a-z0-9]/i.test(prefix)) name = name.slice(prefix.length);
@@ -77,13 +78,13 @@ export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
       return;
     }
     setIssue(null);
-    save.mutate({ item: result.data, key: row && keyOf(row) });
+    save.mutate({ item: result.data, key: row && keyOf(row), ...(channelId ? { channelId } : {}) });
   }
 
-  function toggle({ id, version, enabled, ...settings }: Item) {
+  function toggle({ id, version, enabled, kind, name, message, intervalMinutes }: Item) {
     open(null);
-    const result = twitchChatInput.safeParse({ ...settings, enabled: !enabled });
-    if (result.success) save.mutate({ item: result.data, key: { id, version } });
+    const result = twitchChatInput.safeParse({ kind, name, message, intervalMinutes, enabled: !enabled });
+    if (result.success) save.mutate({ item: result.data, key: { id, version }, ...(channelId ? { channelId } : {}) });
     else setIssue({ field: "", message: "Edit this item to correct its settings before enabling it." });
   }
 
@@ -94,7 +95,7 @@ export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
     <Panel className="chat-tools" aria-labelledby="chat-title">
       <header>
         <div><h2 id="chat-title">{command ? "Custom commands" : "Live timers"}</h2>
-          <p>{items.length ? `${items.filter((item) => item.enabled).length} of ${items.length} on` : "Twitch chat"}</p>
+          <p>{channelName ? `#${channelName}` : "Twitch chat"}{items.length ? ` · ${items.filter((item) => item.enabled).length} of ${items.length} on` : ""}</p>
         </div>
         <button ref={addButton} className="button primary" aria-label={`Add ${kind}`} disabled={busy} onClick={() => open({ action: "Add" })}>
           <Plus size={17} aria-hidden="true" /> <span>Add<span className="chat-action-kind"> {kind}</span></span>
@@ -123,6 +124,7 @@ export default function ChatTools({ kind }: { kind: TwitchChatInput["kind"] }) {
     <Modal open={!!editor} onClose={() => { if (editor) open(null); }} labelledBy="chat-editor-title" className="chat-dialog">
       {editor && <form onSubmit={submit} onChange={() => { if (issue) setIssue(null); }}>
         <h2 id="chat-editor-title">{editor.action} {kind}{deleting && "?"}</h2>
+        {channelName && <p className="subtle">Twitch chat · #{channelName}</p>}
         {deleting && row ? <p>Remove <strong>{label(row)}</strong> and its message from Twitch chat tools? This can’t be undone.</p> : <>
           <div className="field"><label htmlFor="chat-name">{command ? "Command name" : "Timer name"}</label>
             <input id="chat-name" name="name" required disabled={busy} defaultValue={row?.name} maxLength={command ? 32 + prefix.length : 60}

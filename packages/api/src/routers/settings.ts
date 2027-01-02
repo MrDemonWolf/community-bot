@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { botIdentity } from "@community-bot/core/bot-name";
+import { canAccess, type Subject } from "@community-bot/core/permissions";
 import { encrypt } from "@community-bot/db/crypto";
-import { disconnectOwnerTwitchConnection, getSettings, updateSettings } from "@community-bot/db/settings";
+import { disconnectOwnerTwitchConnection, getSettings, updateDiscordApplication, updateSettings, updateTwitchApplication } from "@community-bot/db/settings";
 import { getRuntimes } from "@community-bot/db/runtime";
 import { z } from "zod";
 
@@ -14,41 +15,49 @@ import {
   twitchInput,
 } from "../validation";
 
-async function toView(s: Awaited<ReturnType<typeof getSettings>>, owner = true) {
+async function toView(s: Awaited<ReturnType<typeof getSettings>>, access: Subject = { owner: true, grants: [] }) {
+  const { owner } = access;
+  const twitch = canAccess(access, "dashboard:view", "twitch");
+  const discord = canAccess(access, "dashboard:view", "discord");
   const bot = botIdentity(s);
+  const runtimes = await getRuntimes();
   return {
     setupComplete: s.setupComplete,
     botName: bot.name,
     botNameSource: s.botNameSource,
     botNames: owner ? bot.names : null,
     commandPrefix: s.commandPrefix,
-    channelName: s.channelName,
+    channelName: twitch ? s.channelName : null,
     publicPageEnabled: s.publicPageEnabled,
     publicDescription: s.publicDescription,
-    twitchAppConfigured: Boolean(s.twitchClientId && s.twitchClientSecretEnc),
+    twitchAppConfigured: twitch && Boolean(s.twitchClientId && s.twitchClientSecretEnc),
     twitchClientId: owner ? s.twitchClientId : null,
     broadcaster: {
-      connected: Boolean(s.broadcasterTokenEnc),
-      login: s.broadcasterLogin,
+      connected: twitch && Boolean(s.broadcasterTokenEnc),
+      login: twitch ? s.broadcasterLogin : null,
     },
-    bot: { connected: Boolean(s.botTokenEnc), login: s.botLogin },
-    twitchEnabled: s.twitchEnabled,
-    twitchMuted: s.twitchMuted,
-    discordConfigured: Boolean(s.discordTokenEnc),
+    bot: { connected: twitch && Boolean(s.botTokenEnc), login: twitch ? s.botLogin : null },
+    twitchEnabled: twitch && s.twitchEnabled,
+    twitchMuted: twitch && s.twitchMuted,
+    discordConfigured: discord && Boolean(s.discordTokenEnc),
     discordApplicationId: owner ? s.discordApplicationId : null,
     discordGuildId: owner ? s.discordGuildId : null,
-    discordOAuthConfigured: Boolean(s.discordClientSecretEnc),
-    discordEnabled: s.discordEnabled,
-    discordStatus: s.discordStatus,
-    discordActivityType: s.discordActivityType,
-    discordActivityText: s.discordActivityText,
-    discordActivityUrl: s.discordActivityUrl,
-    runtimes: await getRuntimes(),
+    discordOAuthConfigured: discord && Boolean(s.discordClientSecretEnc),
+    discordEnabled: discord && s.discordEnabled,
+    discordStatus: discord ? s.discordStatus : "online",
+    discordActivityType: discord ? s.discordActivityType : "playing",
+    discordActivityText: discord ? s.discordActivityText : "",
+    discordActivityUrl: discord ? s.discordActivityUrl : null,
+    runtimes: owner ? runtimes : runtimes.flatMap(({ service, state, detail, identity, heartbeatAt, stale, metadata }) => {
+      if ((service !== "twitch" && service !== "discord") || !canAccess(access, "dashboard:view", service)) return [];
+      const { live, title, category, viewers } = metadata;
+      return [{ service, state, detail, identity, heartbeatAt, stale, metadata: service === "twitch" ? { live, title, category, viewers } : {} }];
+    }),
   };
 }
 
 export const settingsRouter = router({
-  get: protectedProcedure.query(async ({ ctx }) => toView(await getSettings(), ctx.access.owner)),
+  get: protectedProcedure.query(async ({ ctx }) => toView(await getSettings(), ctx.access)),
   updateCore: ownerProcedure
     .input(coreInput)
     .mutation(async ({ input }) => {
@@ -69,46 +78,29 @@ export const settingsRouter = router({
           code: "BAD_REQUEST",
           message: "A new app needs its client secret.",
         });
-      return toView(
-        await updateSettings({
-          twitchClientId: input.clientId,
-          ...(input.clientSecret
-            ? { twitchClientSecretEnc: encrypt(input.clientSecret) }
-            : {}),
-          ...(input.clientId !== s.twitchClientId
-            ? {
-                botUserId: null,
-                botLogin: null,
-                twitchBotDisplayName: null,
-                botTokenEnc: null,
-                broadcasterUserId: null,
-                broadcasterLogin: null,
-                broadcasterTokenEnc: null,
-                channelName: null,
-                twitchEnabled: false,
-              }
-            : {}),
-        }),
-      );
+      const saved = await updateTwitchApplication(s.twitchClientId, input.clientId, input.clientSecret ? encrypt(input.clientSecret) : undefined);
+      if (!saved) throw new TRPCError({ code: "CONFLICT", message: "The Twitch application changed. Reload its settings and try again." });
+      return toView(saved);
     }),
   configureDiscord: ownerProcedure
     .input(discordInput.extend({ clientSecret: z.string().trim().min(10).max(200).optional() }))
     .mutation(async ({ input }) => {
       const s = await getSettings();
-      if (!input.token && !s.discordTokenEnc)
+      const changedApp = input.applicationId !== s.discordApplicationId;
+      if (!input.token && (changedApp || !s.discordTokenEnc))
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Enter the bot token.",
+          message: changedApp ? "Enter the bot token for this Discord application." : "Enter the bot token.",
         });
-      return toView(
-        await updateSettings({
-          discordApplicationId: input.applicationId,
-          discordGuildId: input.guildId,
-          ...(input.token || input.applicationId !== s.discordApplicationId ? { discordBotDisplayName: null } : {}),
-          ...(input.token ? { discordTokenEnc: encrypt(input.token) } : {}),
-          ...(input.clientSecret ? { discordClientSecretEnc: encrypt(input.clientSecret) } : {}),
-        }),
-      );
+      const saved = await updateDiscordApplication(s.discordApplicationId, {
+        discordApplicationId: input.applicationId,
+        discordGuildId: input.guildId,
+        ...(input.token ? { discordBotDisplayName: null, discordTokenEnc: encrypt(input.token) } : {}),
+        ...(changedApp ? { discordEnabled: false, discordClientSecretEnc: null } : {}),
+        ...(input.clientSecret ? { discordClientSecretEnc: encrypt(input.clientSecret) } : {}),
+      });
+      if (!saved) throw new TRPCError({ code: "CONFLICT", message: "The Discord application changed. Reload its settings and try again." });
+      return toView(saved);
     }),
   updateDiscordPresence: protectedProcedure
     .input(presenceInput)
@@ -121,7 +113,7 @@ export const settingsRouter = router({
           discordActivityText: input.activityText,
           discordActivityUrl:
             input.activityType === "streaming" ? input.activityUrl : null,
-        }), ctx.access.owner,
+        }), ctx.access,
       );
     }),
   control: protectedProcedure
@@ -150,7 +142,7 @@ export const settingsRouter = router({
             message: "Save Discord credentials first.",
           });
         return toView(
-          await updateSettings({ discordEnabled: input.action === "join" }), ctx.access.owner,
+          await updateSettings({ discordEnabled: input.action === "join" }), ctx.access,
         );
       }
       if (
@@ -170,7 +162,7 @@ export const settingsRouter = router({
           input.action === "join" || input.action === "leave"
             ? { twitchEnabled: input.action === "join" }
             : { twitchMuted: input.action === "mute" },
-        ), ctx.access.owner,
+        ), ctx.access,
       );
     }),
   disconnectTwitch: ownerProcedure

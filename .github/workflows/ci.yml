@@ -19,20 +19,31 @@ jobs:
     name: Types, unit tests, and application builds
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.3"
+          bun-version-file: package.json
+
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Audit JavaScript dependencies for high and critical advisories
+        run: bun audit --audit-level=high
 
       - name: Typecheck
         run: bun run check-types
 
       - name: Browser and worker reload harness types
-        run: bunx tsc --ignoreConfig --noEmit --module ESNext --moduleResolution bundler --target ES2023 --lib ES2023,DOM --skipLibCheck --strict --types node tests/e2e/dashboard.spec.ts tests/e2e/playwright.config.ts tests/e2e/watch.integration.ts
+        run: bunx tsc --ignoreConfig --noEmit --module ESNext --moduleResolution bundler --target ES2023 --lib ES2023,DOM --skipLibCheck --strict --types node tests/e2e/dashboard.spec.ts tests/e2e/playwright.config.ts tests/e2e/targets.integration.ts tests/e2e/watch.integration.ts
 
       - name: Test
         run: bun run test
@@ -49,16 +60,64 @@ jobs:
         run: bun run build
 
       - name: Upload static documentation preview
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: docs-preview
           path: apps/docs/out/
           if-no-files-found: error
           retention-days: 7
 
+  rust:
+    name: Rust format, Clippy, and integration tests
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_INCREMENTAL: "0"
+      DATABASE_URL: postgresql://community_bot:disposable-ci-password@127.0.0.1:5436/community_bot_twitch_fixture
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: community_bot_twitch_fixture
+          POSTGRES_USER: community_bot
+          POSTGRES_PASSWORD: disposable-ci-password
+        ports:
+          - 127.0.0.1:5436:5432
+        options: >-
+          --health-cmd "pg_isready -U community_bot -d community_bot_twitch_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/debug
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - run: bun install --frozen-lockfile
+      - run: bun run db:migrate
+      - name: Twitch target isolation and reward recovery against real PostgreSQL
+        env:
+          TWITCH_TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+        run: cargo test --locked -p community-bot-twitch rewards::tests::postgres_scopes_chat_and_atomically_recovers_rewards -- --ignored --exact
+
   docker-e2e:
     name: Docker browser and PostgreSQL integration
-    needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -71,28 +130,56 @@ jobs:
       OWNER_EMAIL: ci@example.invalid
       COMPOSE_PARALLEL_LIMIT: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Record the exact checked-out revision
-        run: echo "E2E_EXPECTED_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v3
+        run: |
+          revision=$(git rev-parse HEAD)
+          printf 'E2E_EXPECTED_REVISION=%s\nSOURCE_COMMIT=%s\n' "$revision" "$revision" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+        with:
+          buildkitd-config-inline: |
+            [worker.oci]
+              max-parallelism = 3
       - name: Install Compose with development watch support
         uses: docker/setup-compose-action@v2
         with:
           version: v5.6.0
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.3"
-      - name: Build production workers, production web, development web, and browser image
-        run: |
-          for service in migrate web production-web discord twitch e2e; do
-            docker compose --parallel 1 build "$service"
-          done
+          bun-version-file: package.json
+      - name: Resolve Compose image names and build arguments
+        run: docker compose build --print migrate web production-web discord twitch e2e > "$RUNNER_TEMP/compose-build.json"
+      - name: Build and load all test images with per-service layer caches
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: ${{ runner.temp }}/compose-build.json
+          load: true
+          set: |
+            migrate.cache-from=type=gha,scope=migrate
+            migrate.cache-to=type=gha,scope=migrate,mode=max,ignore-error=true
+            web.cache-from=type=gha,scope=dev-web
+            web.cache-to=type=gha,scope=dev-web,mode=max,ignore-error=true
+            production-web.cache-from=type=gha,scope=web
+            production-web.cache-to=type=gha,scope=web,mode=max,ignore-error=true
+            discord.cache-from=type=gha,scope=discord
+            discord.cache-to=type=gha,scope=discord,mode=max,ignore-error=true
+            twitch.cache-from=type=gha,scope=twitch
+            twitch.cache-to=type=gha,scope=twitch,mode=max,ignore-error=true
+            e2e.cache-from=type=gha,scope=e2e
+            e2e.cache-to=type=gha,scope=e2e,mode=max,ignore-error=true
       - name: Start isolated stack and run incremental migrations
         run: docker compose up -d --wait --wait-timeout 300 web production-web
-      - name: Both Next runtimes load the native image dependency through the API
+      - name: Both Next runtimes load Sharp and protect the API
         run: |
           docker compose exec -T web node -e "fetch('http://localhost:3001/api/trpc/settings.get',{signal:AbortSignal.timeout(60000)}).then(r=>{if(r.status!==401)throw Error('Development API expected 401, received '+r.status)}).catch(e=>{console.error(e);process.exit(1)})"
           docker compose exec -T production-web node -e "fetch('http://localhost:3006/api/trpc/settings.get',{signal:AbortSignal.timeout(60000)}).then(r=>{if(r.status!==401)throw Error('Production API expected 401, received '+r.status)}).catch(e=>{console.error(e);process.exit(1)})"
+          for service in web production-web; do
+            docker compose exec -T "$service" node -e "const sharp=require(require.resolve('sharp',{paths:['/app/apps/web','/app/node_modules/.bun']})); sharp({create:{width:2,height:2,channels:3,background:'white'}}).png().toBuffer().then(png=>{if(png.readUInt32BE(0)!==0x89504e47)throw Error('Invalid PNG signature')}).catch(e=>{console.error(e);process.exit(1)})"
+          done
       - name: PostgreSQL constraints and feature queue invariants
         run: |
           docker compose exec -T postgres psql -U community_bot -d community_bot -v ON_ERROR_STOP=1 -q -t < packages/db/tests/constraints.sql
@@ -101,29 +188,47 @@ jobs:
         run: docker compose run --rm --no-deps -e ACCESS_TEST=true -e NODE_ENV=development migrate bun tests/access.integration.ts
       - name: Personal profile image validation and isolation integration
         run: docker compose run --rm --no-deps -e PROFILE_TEST=true -e NODE_ENV=development migrate bun tests/profile.integration.ts
+      - name: Target isolation and provider authorization integration
+        run: docker compose run --rm --no-deps -e TARGETS_TEST=true -e NODE_ENV=development migrate bun tests/e2e/targets.integration.ts
       - name: Redemption queue and concurrent action integration
         run: docker compose run --rm --no-deps -e REWARDS_TEST=true -e NODE_ENV=development migrate bun tests/e2e/rewards.integration.ts
       - name: Mocked Channel Points authorization and manual action integration
         run: docker compose run --rm --no-deps -e REWARDS_TEST=true -e NODE_ENV=development migrate bun tests/rewards.integration.ts
-      - name: Worker reward actions with all provider traffic mocked
-        run: docker compose run --rm --no-deps migrate bun tests/e2e/reward-runtime.integration.ts
       - name: Start real paused worker images after disposable provider fixtures are restored
         id: workers
         run: docker compose up -d --wait --wait-timeout 180 discord twitch
+      - name: Rust workers are healthy, paused, and writing PostgreSQL heartbeats
+        shell: bash
+        run: |
+          docker compose exec -T discord curl -fsS http://127.0.0.1:3003/healthz | jq -e '.alive == true'
+          docker compose exec -T twitch curl -fsS http://127.0.0.1:3003/health | jq -e '.service == "twitch"'
+          test "$(docker compose exec -T discord curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3003/readyz)" = 503
+          test "$(docker compose exec -T twitch curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3003/ready)" = 503
+          for _ in {1..20}; do
+            paused=$(docker compose exec -T postgres psql -U community_bot -d community_bot -Atc \
+              "SELECT count(*) = 2 FROM runtime WHERE heartbeat_at >= now() - interval '1 minute' AND identity IS NULL AND ((service = 'discord' AND state = 'disconnected') OR (service = 'twitch' AND state = 'stopped'))")
+            if [[ "$paused" == t ]]; then exit 0; fi
+            sleep 1
+          done
+          echo 'Expected fresh paused Discord and Twitch heartbeats'
+          exit 1
       - name: Browser journeys with real local authentication cookies
         run: docker compose run --rm --no-deps e2e
       - name: Browser fixture secret is encrypted at rest and workers stay paused
         run: docker compose exec -T postgres psql -U community_bot -d community_bot -v ON_ERROR_STOP=1 -q -f - < tests/e2e/encryption.sql
-      - name: Worker source synchronization and independent restart
+      - name: Rust worker rebuild and dashboard isolation
         if: ${{ !cancelled() && steps.workers.outcome == 'success' }}
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
         run: bun tests/e2e/watch.integration.ts
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color --tail=100
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: browser-results
+          compression-level: 0
           path: |
             test-results/
             playwright-report/
