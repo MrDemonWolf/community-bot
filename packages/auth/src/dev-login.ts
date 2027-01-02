@@ -52,7 +52,7 @@ export function devLoginPlugin(ownerEmail?: string): BetterAuthPlugin {
               email,
               name: "Nathanial (local dev)",
               emailVerified: true,
-            }));
+            }, { method: "dev-login" }));
           const session = await adapter.createSession(user.id);
           if (!session) throw new APIError("INTERNAL_SERVER_ERROR");
           await setSessionCookie(ctx, { session, user });

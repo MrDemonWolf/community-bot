@@ -10,7 +10,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
   const provider = identityProvider((await ctx.params).provider);
   if (!provider) return new NextResponse("Unknown identity provider", { status: 400 });
   const session = await auth.api.getSession({ headers: req.headers });
-  if (!session?.user.emailVerified) return new NextResponse("Sign in with Google first.", { status: 401 });
+  if (!session?.user.emailVerified) return new NextResponse("Sign in first.", { status: 401 });
   const app = identityApp(provider, await getSettings());
   if (!app) return new NextResponse("The creator must configure this platform's OAuth application first.", { status: 503 });
   const state = randomBytes(32).toString("hex");

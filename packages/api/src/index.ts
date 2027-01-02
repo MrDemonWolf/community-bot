@@ -33,8 +33,8 @@ export const sessionProcedure = t.procedure.use(({ ctx, next }) => {
 });
 export const authenticatedProcedure = sessionProcedure;
 
-export const ownerProcedure = sessionProcedure.use(({ ctx, next }) => {
-  if (!isOwner(ctx.session.user)) throw new TRPCError({ code: "FORBIDDEN", message: "Only the creator can change this setting." });
+export const ownerProcedure = sessionProcedure.use(async ({ ctx, next }) => {
+  if (!(await isOwner(ctx.session.user))) throw new TRPCError({ code: "FORBIDDEN", message: "Only the creator can change this setting." });
   return next({ ctx });
 });
 

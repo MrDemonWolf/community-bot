@@ -20,6 +20,11 @@ const userRows = z.object({ data: z.array(z.object({ id: z.string() })) });
 const roleRows = z.object({ data: z.array(z.object({ user_id: z.string() })) });
 const memberSchema = z.object({ roles: z.array(z.string()), pending: z.boolean().optional() });
 
+export function validStaffMapping({ provider, sourceRoleId, role }: Pick<Mapping, "provider" | "sourceRoleId" | "role">) {
+  const staffRole = role === "admin" || role === "lead_moderator" || role === "moderator";
+  return provider !== "twitch" || !staffRole || sourceRoleId === "moderator" || sourceRoleId === "lead_moderator";
+}
+
 async function remote(url: string, headers: Record<string, string>) {
   const key = url + headers.Authorization;
   if ((rateLimits.get(key) ?? 0) > Date.now()) throw new Error("rate_limited");
@@ -93,7 +98,6 @@ async function twitchRoles(identity: Identity, settings: Settings, mappings: Map
     if (response.data.some((row) => row.user_id === identity.providerUserId)) roles.push(role);
   }
   if (roles.includes("moderator") && settings.twitchLeadModeratorIds.includes(identity.providerUserId)) roles.push("lead_moderator");
-  await creatorClient.flush();
   return roles;
 }
 
@@ -130,12 +134,13 @@ async function syncEvidence(identities: Identity[], settings: Settings, mappings
 }
 
 export async function resolveAccess(user: { id: string; email: string; emailVerified: boolean }) {
-  const owner = user.emailVerified && isOwner(user);
+  const owner = await isOwner(user);
   const identities = user.emailVerified ? await getPlatformIdentities(user.id) : [];
   const initialState = owner ? "owner" : "unverified";
   let evidence: Evidence = { grants: [], sync: { twitch: { state: initialState, checkedAt: null }, discord: { state: initialState, checkedAt: null } } };
   if (!owner && user.emailVerified) {
-    const [settings, mappings] = await Promise.all([getSettings(), getPermissionMappings()]);
+    const [settings, savedMappings] = await Promise.all([getSettings(), getPermissionMappings()]);
+    const mappings = savedMappings.filter(validStaffMapping);
     // Cache evidence, not authorization forever: credential/mapping changes invalidate it immediately, roles after 60s.
     const key = JSON.stringify([identities, mappings, settings.twitchClientId, settings.twitchClientSecretEnc,
       settings.broadcasterUserId, settings.broadcasterTokenEnc, settings.discordApplicationId,

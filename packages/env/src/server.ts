@@ -16,6 +16,10 @@ export const env = createEnv({
     OWNER_EMAIL: z.email().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
+    DISCORD_LOGIN_CLIENT_ID: z.string().optional(),
+    DISCORD_LOGIN_CLIENT_SECRET: z.string().optional(),
+    TWITCH_LOGIN_CLIENT_ID: z.string().optional(),
+    TWITCH_LOGIN_CLIENT_SECRET: z.string().optional(),
     DEV_LOGIN: z.enum(["true", "false"]).default("false"),
     NODE_ENV: z
       .enum(["development", "production", "test"])

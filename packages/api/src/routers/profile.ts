@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getPlatformIdentities, replacePlatformIdentityToken } from "@community-bot/db/features";
 import { getPersonalProfile, profilePicture, selectPersonalProfile } from "@community-bot/db/profile";
 import { getSettings } from "@community-bot/db/settings";
-import { protectedProcedure, router } from "../index";
+import { router, sessionProcedure } from "../index";
 import { usableToken } from "../access";
 import { boundedFetch, decodeCroppedPng, discordAvatarUrl, sanitizeProfileImage, twitchAvatarUrl } from "../profile-image";
 
@@ -44,9 +44,8 @@ async function providerImage(userId: string, source: "twitch" | "discord") {
 }
 
 export const profileRouter = router({
-  // Staff may manage their own picture; workspace credentials remain behind separate owner procedures.
-  get: protectedProcedure.query(({ ctx }) => view(ctx.session.user)),
-  select: protectedProcedure.input(z.object({ source: z.enum(["default", "twitch", "discord", "custom"]) })).mutation(async ({ input, ctx }) => {
+  get: sessionProcedure.query(({ ctx }) => view(ctx.session.user)),
+  select: sessionProcedure.input(z.object({ source: z.enum(["default", "twitch", "discord", "custom"]) })).mutation(async ({ input, ctx }) => {
     let image: Buffer | undefined;
     if (input.source === "twitch" || input.source === "discord") {
       try { image = await providerImage(ctx.session.user.id, input.source); }
@@ -55,7 +54,7 @@ export const profileRouter = router({
     if (!await selectPersonalProfile(ctx.session.user.id, input.source, image)) throw new TRPCError({ code: "BAD_REQUEST", message: "Upload your custom image first." });
     return view(ctx.session.user);
   }),
-  upload: protectedProcedure.input(z.object({ pngBase64: z.string().min(1).max(699052) })).mutation(async ({ input, ctx }) => {
+  upload: sessionProcedure.input(z.object({ pngBase64: z.string().min(1).max(699052) })).mutation(async ({ input, ctx }) => {
     let image: Buffer;
     try { image = await sanitizeProfileImage(decodeCroppedPng(input.pngBase64), true); }
     catch { throw new TRPCError({ code: "BAD_REQUEST", message: "Use the cropper to upload a square PNG no larger than 512 pixels and 512 KB." }); }

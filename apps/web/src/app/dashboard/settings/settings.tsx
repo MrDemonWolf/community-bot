@@ -11,6 +11,7 @@ import ProfilePictureSettings from "@/components/profile-picture-settings";
 import AppearanceSettings from "@/components/appearance-settings";
 import { useEffect, useState } from "react";
 import { settingsSectionsFor } from "@/components/navigation";
+import { DiscordAnnouncements, TwitchChannels } from "./connection-targets";
 
 export default function Settings() {
   const accessQuery = useQuery(trpc.access.me.queryOptions());
@@ -60,6 +61,12 @@ export default function Settings() {
           <TwitchSettings settings={settings} />
         </Panel></div>
       </>}
+      {sections.some(({ id }) => id === "discord-announcements") && <div className="settings-panel" data-settings-panel="discord-announcements" hidden={activeSection !== "discord-announcements"}>
+        <DiscordAnnouncements owner={access.owner} active={activeSection === "discord-announcements"} />
+      </div>}
+      {sections.some(({ id }) => id === "twitch-channels") && <div className="settings-panel" data-settings-panel="twitch-channels" hidden={activeSection !== "twitch-channels"}>
+        <TwitchChannels access={access} active={activeSection === "twitch-channels"} />
+      </div>}
     </div>
   </>;
 }

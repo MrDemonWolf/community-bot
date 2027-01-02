@@ -15,7 +15,7 @@ export async function GET(
   if (role !== "broadcaster" && role !== "bot")
     return new NextResponse("Invalid account role", { status: 400 });
   const session = await auth.api.getSession({ headers: req.headers });
-  if (!session || !isOwner(session.user))
+  if (!session || !(await isOwner(session.user)))
     return new NextResponse("Unauthorized", { status: 401 });
   const s = await getSettings();
   if (!s.twitchClientId || !s.twitchClientSecretEnc)
@@ -35,12 +35,14 @@ export async function GET(
     force_verify: "true",
   }).toString();
   const res = NextResponse.redirect(url);
+  const returnTo = req.nextUrl.searchParams.get("returnTo");
   res.cookies.set(
     STATE_COOKIE,
     JSON.stringify({
       state,
       clientId: s.twitchClientId,
       sessionId: session.session.id,
+      returnTo: returnTo === "settings" || returnTo === "rewards" || returnTo === "staff" ? returnTo : "setup",
     }),
     {
       httpOnly: true,

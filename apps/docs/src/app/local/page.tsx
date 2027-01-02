@@ -9,7 +9,7 @@ export default function Local() {
     <h1>Get the dashboard open.</h1>
     <p className="lead">Use the full Docker stack for the fewest moving parts. Use native development when you want individual apps running in your terminal. Both paths use the same settings.</p>
     <h2>1. Check your tools</h2>
-    <p>You need Git, Bun 1.4.3, and a current Docker Compose with Watch support. On macOS, Colima can run the Docker engine. For a fresh Colima session, start it with mount-event forwarding enabled:</p>
+    <p>You need Git, Bun 1.4.3, and Docker Compose. Native development also needs Node.js 22 and rustup. On macOS, Colima can run the Docker engine. For a fresh Colima session, start it with mount-event forwarding enabled:</p>
     <CodeBlock>{`git --version
 bun --version
 docker compose version
@@ -20,7 +20,7 @@ colima start --mount-inotify`}</CodeBlock>
     <CodeBlock>{`git clone https://github.com/MrDemonWolf/community-bot.git
 cd community-bot`}</CodeBlock>
     <p>Run from the repository root. Copy the example only on your first setup; do not overwrite an existing <code>.env</code>.</p>
-    <CodeBlock>{`cp .env.example .env
+    <CodeBlock>{`if [ ! -e .env ]; then cp .env.example .env; fi
 openssl rand -hex 32
 openssl rand -hex 32
 openssl rand -base64 32`}</CodeBlock>
@@ -40,29 +40,27 @@ GOOGLE_CLIENT_SECRET=`}</CodeBlock>
     <h2>3A. Recommended: run everything in Docker</h2>
     <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml up --build -d
 docker compose -f compose.yaml -f compose.dev.yaml logs --tail=50 web discord twitch`}</CodeBlock>
-    <p>In a second terminal at the repository root, start the worker watcher and leave it running:</p>
-    <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml watch --no-up discord twitch`}</CodeBlock>
-    <p>The first build can take several minutes. PostgreSQL starts first, migrations create the tables, and the three apps start after that. Web source stays bind-mounted and Webpack polls for changes. For workers, Compose watches files on your Mac, synchronizes source changes, and restarts only the affected service. Stopping the Watch terminal does not stop the containers.</p>
-    <p>This avoids relying on Colima's experimental mount-event forwarding, which can miss worker reloads and file deletions. Rebuild after dependency or configuration changes. If Compose rejects <code>develop.watch</code> or <code>initial_sync</code>, update Docker Compose.</p>
+    <p>The first build can take several minutes. Use a fresh PostgreSQL volume. Migrations run before the dashboard and workers start. Web source stays bind-mounted. Rebuild a worker after changing its source.</p>
     <p className="result"><strong>Ready when:</strong> <a href="http://localhost:3001">localhost:3001</a> shows the login page. Choose <strong>Enter development workspace</strong>.</p>
     <h2>3B. Alternative: run apps in your terminal</h2>
-    <div className="callout"><p><strong>One worker per bot.</strong> Do not run a native Discord or Twitch worker alongside its Docker counterpart. Before switching from 3A to 3B, press Control-C in the Watch terminal first, then stop the Docker apps:</p></div>
+    <div className="callout"><p><strong>One worker per bot.</strong> Do not run a native Discord or Twitch worker alongside its Docker counterpart. Before switching from 3A to 3B, stop the Docker apps first:</p></div>
     <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml stop web discord twitch`}</CodeBlock>
-    <p>Choose this instead of 3A. Start only the database and migration container:</p>
-    <CodeBlock>{`bun install --frozen-lockfile
+    <p>Check your existing rustup installation from the repository root. The checked-in toolchain selects Rust 1.99.0. Start only PostgreSQL and the migration service:</p>
+    <CodeBlock>{`rustup show active-toolchain
+bun install --frozen-lockfile
 docker compose -f compose.yaml -f compose.dev.yaml up --build -d postgres migrate`}</CodeBlock>
     <p>If you already have a reachable, empty PostgreSQL database, set its <code>DATABASE_URL</code> in <code>.env</code> and run <code>bun run db:migrate</code> instead of starting these containers.</p>
     <p>Open separate terminal tabs at the repository root. Start the dashboard first:</p>
     <CodeBlock>{`bun run dev:web`}</CodeBlock>
-    <p>When you want each bot running, use one terminal tab per command:</p>
+    <p>For native workers, open one terminal per worker. The commands load the local <code>.env</code> and use separate health ports so both workers can run together.</p>
     <CodeBlock>{`bun run dev:discord`}</CodeBlock>
     <CodeBlock>{`bun run dev:twitch`}</CodeBlock>
-    <p>These scripts load the root <code>.env</code>. Keep them running; Control-C stops that process. Native workers watch for source changes.</p>
+    <p>Stop a worker with Control-C and rerun its command to pick up changes. Run <code>cargo test --locked --workspace</code> for the Rust tests.</p>
     <p className="result"><strong>Ready when:</strong> the dashboard opens at <a href="http://localhost:3001">localhost:3001</a> and the workers report fresh heartbeats. A paused, unconfigured worker is normal.</p>
     <h2>Check one source edit</h2>
     <p>Edit a visible label in <code>apps/web/src/app/login/login.tsx</code>, save the file, and refresh the login page.</p>
     <p className="result"><strong>Ready when:</strong> the changed label appears. If it does not, restart the affected app using the troubleshooting steps below.</p>
-    <p>For a Docker worker, save a source edit and check the Watch terminal reports a sync and restart. Then confirm its dashboard heartbeat is fresh.</p>
+    <p>For a Docker worker, rebuild the affected service with the command below. Then confirm its dashboard heartbeat is fresh.</p>
     <h2>4. Sign in and connect one account</h2>
     <p>Development login works only with <code>NODE_ENV=development</code>, <code>DEV_LOGIN=true</code>, and a loopback HTTP dashboard URL. It signs in locally as <code>OWNER_EMAIL</code>. It never enables a production bypass.</p>
     <p>Follow the setup screens. Choose <Link href="/discord/">Discord</Link> or <Link href="/twitch/">Twitch</Link>, save its credentials, and choose Join on the dashboard. Google can be configured later.</p>
@@ -71,7 +69,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up --build -d postgres migrat
     <p>Open <a href="http://localhost:3004">localhost:3004</a>. This app does not require the database.</p>
     <h2>Stop safely</h2>
     <p>Testing home-screen installation? See the <Link href="/features/">PWA install guide</Link>. Development disables the service worker so it cannot cache stale source code; use a production build for install testing.</p>
-    <p>Press Control-C in the Watch terminal first, then stop the stack:</p>
+    <p>Stop the stack:</p>
     <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml down`}</CodeBlock>
     <p>This stops the containers and keeps the database volume. Do not add <code>-v</code> unless you intend to erase the database. Keep the same <code>APP_ENCRYPTION_KEY</code> when you restart.</p>
     <h2>If something gets stuck</h2>
@@ -81,10 +79,10 @@ docker compose -f compose.yaml -f compose.dev.yaml up --build -d postgres migrat
       <tr><td>No development login button</td><td>Check the three development-login settings above, then restart the web app.</td></tr>
       <tr><td>Stale heartbeat</td><td>Check that worker&apos;s terminal or container logs. Do not reconnect accounts until the worker is running.</td></tr>
       <tr><td>Web source edit did not reload</td><td>Refresh the page; if needed, restart the Docker web service using the command below. For native web, press Control-C and rerun its development command.</td></tr>
-      <tr><td>Worker source edit did not reload</td><td>For Docker, confirm the Watch terminal is running and has synchronized the file. Restarting alone cannot copy unsynchronized source. For native workers, press Control-C and rerun the affected worker's development command.</td></tr>
+      <tr><td>Worker source edit did not reload</td><td>For Docker, rebuild the affected worker. For native workers, press Control-C and rerun the affected worker's development command.</td></tr>
     </tbody></table>
     <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml restart web`}</CodeBlock>
-    <p>If you are not using Watch, rebuild the changed worker to copy its source. Use <code>twitch</code> instead of <code>discord</code> for that worker:</p>
+    <p>Rebuild the changed worker to copy its source. Use <code>twitch</code> instead of <code>discord</code> for that worker:</p>
     <CodeBlock>{`docker compose -f compose.yaml -f compose.dev.yaml up --build -d discord`}</CodeBlock>
     <p className="sources">Official references: <a href="https://docs.docker.com/compose/how-tos/file-watch/">Compose Watch</a> · <a href="https://docs.docker.com/reference/compose-file/develop/">Watch actions</a> · <a href="https://colima.run/docs/configuration/#mount-inotify">Colima mount-event forwarding</a> · <a href="https://lima-vm.io/docs/config/mount/#mount-inotify">Lima mount-event limits</a></p>
     <p>Next: <Link href="/discord/">connect Discord</Link> or <Link href="/twitch/">connect Twitch</Link>.</p>

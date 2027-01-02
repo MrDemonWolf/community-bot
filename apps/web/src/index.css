@@ -27,10 +27,10 @@ p { color: var(--muted); }
 .sidebar .shell-brand img, .account .avatar { flex-shrink: 0; }
 .sidebar .shell-brand small { color: var(--muted); font: 400 12px/1.4 var(--font-sans); letter-spacing: 0; margin-top: 2px; }
 .sidebar > .brand, .sidebar-bottom { flex-shrink: 0; }
-.sidebar > nav { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
-.sidebar > nav > div { flex: none; }
+.sidebar > nav { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sidebar-menu { flex: 1; min-height: 0; overflow-y: auto; }
 .sidebar-primary { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 12px; }
-.sidebar-personal { margin-top: auto; padding-top: 12px; }
+.sidebar-personal { flex: none; padding-top: 12px; }
 .sidebar nav a {
   display: flex;
   align-items: center;

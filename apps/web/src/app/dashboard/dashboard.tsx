@@ -2,7 +2,7 @@
 
 import { LoadingState } from "@/components/loading-state";
 
-import { ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Terminal } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Terminal, Timer } from "lucide-react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { COMMAND_DEFINITIONS } from "@community-bot/core/commands";
@@ -11,12 +11,19 @@ import { PageHeading, PlatformIcon, StatusBadge } from "@/components/dashboard-u
 import { trpc, queryClient } from "@/utils/trpc";
 import { navigationFor } from "@/components/navigation";
 
+const commandsHref = "/dashboard/features?tab=commands";
+const timersHref = "/dashboard/features?tab=timers";
+const twitchTools = [
+  { id: "commands", href: commandsHref, label: "Twitch commands", icon: Terminal },
+  { id: "timers", href: timersHref, label: "Twitch timers", icon: Timer },
+] as const;
+
 export default function Dashboard() {
   const accessQuery = useQuery(trpc.access.me.queryOptions());
   const reference = useQuery(trpc.features.commandReference.queryOptions());
   const query = useQuery(trpc.settings.get.queryOptions(undefined, { refetchInterval: 5000 }));
   const control = useMutation(trpc.settings.control.mutationOptions({
-    onSuccess: async () => { await queryClient.invalidateQueries(); },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: trpc.settings.get.queryKey() }),
   }));
   const settings = query.data;
   if ((query.isPending || accessQuery.isPending) && !query.error && !accessQuery.error) return <LoadingState label="Loading your workspace…" />;
@@ -28,8 +35,12 @@ export default function Dashboard() {
   const builtIns = commands?.discord || commands?.twitch ? COMMAND_DEFINITIONS : [];
   const count = builtIns.length + (commands?.custom.length ?? 0);
   const setupNeeded = access.owner && !settings.setupComplete && !settings.discordConfigured && !(settings.bot.connected && settings.broadcaster.connected);
-  const manageCommands = canAccess(access, "features:manage", "twitch") || canAccess(access, "features:manage", "discord");
-  const tools = navigationFor(access, settings.publicPageEnabled).filter((item) => ["features", "rewards", "staff", "settings"].includes(item.id));
+  const manageTwitchChat = canAccess(access, "features:manage", "twitch");
+  const manageDiscordFeatures = canAccess(access, "features:manage", "discord");
+  const tools = [
+    ...(manageTwitchChat ? twitchTools : []),
+    ...navigationFor(access, settings.publicPageEnabled).filter((item) => ["features", "rewards", "staff", "settings"].includes(item.id)),
+  ];
 
   const shortcuts: Record<string, string> = {
     features: "Manage bot features",
@@ -61,6 +72,8 @@ export default function Dashboard() {
           const connected = configured && !runtime?.stale && (runtime?.state === "connected" || runtime?.state === "muted");
           const connect = canAccess(access, "bot:connect", service);
           const mute = service === "twitch" && canAccess(access, "bot:mute", "twitch");
+          const reviewTwitch = service === "twitch" && access.owner && configured && enabled && !runtime?.stale
+            && (runtime?.state === "waiting" || runtime?.state === "error");
           const setupHint = service === "discord" ? "Add your application ID and bot token." : "Link your creator and bot accounts for chat.";
           return <section className="connection-card" key={service} aria-label={service === "discord" ? "Discord connection" : "Twitch connection"}>
             <div className="connection-summary">
@@ -91,6 +104,7 @@ export default function Dashboard() {
                   onClick={() => control.mutate({ service, action: settings.twitchMuted ? "unmute" : "mute" })}>
                   {settings.twitchMuted ? "Unmute replies" : "Mute replies"}
                 </button>}
+                {reviewTwitch && <Link className="button" href="/dashboard/settings#twitch-connection">Review Twitch connection</Link>}
               </>}
               {!connect && !mute && <span className="subtle">View only</span>}
             </div>
@@ -116,7 +130,9 @@ export default function Dashboard() {
             {!count && "No commands are enabled. "}
             {(commands.twitch || commands.custom.length > 0) && <>Use <code>{settings.commandPrefix}</code> in Twitch chat. </>}
             {commands.discord && <>Use <code>/</code> in Discord. </>}
-            {manageCommands ? <>Manage commands in <Link href="/dashboard/features">Features</Link>.</> : "Ask a workspace admin to configure commands."}
+            {manageTwitchChat ? <Link href={commandsHref}>Manage Twitch commands</Link>
+              : manageDiscordFeatures ? <Link href="/dashboard/features">Manage Discord features</Link>
+                : "Ask a workspace admin to configure commands."}
           </p>}
           {commands && count > 0 && <table className="command-list"><thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
             <tbody>{builtIns.map(({ name, description }) => <tr key={name}>

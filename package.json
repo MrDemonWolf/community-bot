@@ -1,6 +1,6 @@
 {
   "name": "community-bot",
-  "description": "Self-hosted Discord and Twitch bot for one creator, with a web dashboard, custom Twitch commands and timers, Channel Points, and staff roles.",
+  "description": "Self-hosted Discord and Twitch bots for one creator, with Rust workers, a Next.js dashboard, and multi-channel chat tools.",
   "license": "MIT",
   "author": "MrDemonWolf, Inc.",
   "repository": { "type": "git", "url": "git+https://github.com/MrDemonWolf/community-bot.git" },
@@ -12,16 +12,16 @@
     ],
     "catalog": {
       "dotenv": "^17.2.2",
-      "zod": "^4.1.13",
+      "zod": "^4.6.6",
       "typescript": "^6",
       "lucide-react": "^0.546.0",
-      "next": "^16.2.0",
+      "next": "^16.5.3",
       "react": "^19.2.6",
       "react-dom": "^19.2.6",
       "sonner": "^2.0.5",
       "@trpc/server": "^11.16.0",
       "@trpc/client": "^11.16.0",
-      "better-auth": "1.6.11",
+      "better-auth": "1.7.32",
       "@types/react": "^19.2.15",
       "@types/react-dom": "^19.2.3",
       "tailwindcss": "^4.1.18"
@@ -32,11 +32,11 @@
     "dev": "bun --env-file=.env run turbo dev",
     "build": "NODE_ENV=production turbo build",
     "check-types": "turbo check-types",
-    "test": "bun test apps/discord/src apps/twitch/src packages/core/src packages/auth/src packages/api/src packages/db/src tests/oauth-state.test.ts tests/navigation.test.ts tests/crop-geometry.test.ts tests/build-revision.test.ts",
+    "test": "bun test packages/core/src packages/auth/src packages/api/src packages/db/src tests/oauth-state.test.ts tests/navigation.test.ts tests/crop-geometry.test.ts tests/build-revision.test.ts",
     "dev:docs": "bun run --cwd apps/docs dev",
     "dev:web": "bun --env-file=.env run turbo -F web dev",
-    "dev:twitch": "bun --env-file=.env run turbo -F twitch dev",
-    "dev:discord": "bun --env-file=.env run turbo -F discord dev",
+    "dev:twitch": "PORT=3005 bun --env-file=.env run cargo run --locked -p community-bot-twitch",
+    "dev:discord": "bun --env-file=.env run cargo run --locked -p community-bot-discord",
     "db:push": "turbo -F @community-bot/db db:push",
     "db:studio": "turbo -F @community-bot/db db:studio",
     "db:generate": "turbo -F @community-bot/db db:generate",
@@ -53,6 +53,10 @@
     "@types/node": "^22.13.14",
     "turbo": "^2.9.16",
     "typescript": "catalog:"
+  },
+  "overrides": {
+    "postcss": "8.5.23",
+    "source-map-js": "1.2.2"
   },
   "packageManager": "bun@1.4.3"
 }

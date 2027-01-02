@@ -47,7 +47,6 @@ async function snapshot(settings: Settings, force = false) {
     if (!eligible) return { eligible: false, rewards: [], manageable: new Set<string>() };
     const [rewards, manageable] = await Promise.all([creator.api.channelPoints.getCustomRewards(creator.userId),
       creator.api.channelPoints.getCustomRewards(creator.userId, true)]);
-    await creator.flush();
     return { eligible: true, rewards, manageable: new Set(manageable.map((reward) => reward.id)) };
   })();
   cached = { key, until: Date.now() + 30000, value: work };
@@ -126,7 +125,7 @@ export const rewardsRouter = router({
         if (row.isFulfilled || row.isCanceled) await updateRedemptionStatus(row.id, client.userId, row.isFulfilled ? "fulfilled" : "canceled");
       }
     }
-    await client.flush(); cached = undefined;
+    cached = undefined;
     return view();
     });
   }),
@@ -136,7 +135,6 @@ export const rewardsRouter = router({
     const client = await requireCreator();
     // Keep Twitch's queue enabled so the worker completes only after its action succeeds.
     const reward = await client.api.channelPoints.createCustomReward(client.userId, { ...input, isEnabled: true, autoFulfill: false });
-    await client.flush();
     await upsertRewardConfig({ rewardId: reward.id, title: reward.title, prompt: reward.prompt, cost: reward.cost,
       chatResponse: null, autoFulfill: false, isManaged: true });
     cached = undefined; return { rewardId: reward.id };
@@ -152,7 +150,6 @@ export const rewardsRouter = router({
       title: input.title, prompt: input.prompt, cost: input.cost, isEnabled: input.isEnabled,
       userInputRequired: input.userInputRequired, autoFulfill: false,
     });
-    await client.flush();
     await upsertRewardConfig({ rewardId: reward.id, title: reward.title, prompt: reward.prompt, cost: reward.cost,
       chatResponse: input.chatResponse, autoFulfill: input.autoFulfill, isManaged: true });
     cached = undefined; return { rewardId: reward.id };
@@ -166,7 +163,8 @@ export const rewardsRouter = router({
     const redemption = await getRedemption(input.redemptionId, client.userId);
     if (!redemption) throw new TRPCError({ code: "NOT_FOUND", message: "Redemption was not found in the current creator queue." });
     await requireManaged(client, redemption.rewardId);
-    if (!await claimManualRedemption(redemption.redemptionId, client.userId)) throw new TRPCError({
+    const claim = await claimManualRedemption(redemption.redemptionId, client.userId);
+    if (!claim) throw new TRPCError({
       code: "CONFLICT", message: "This redemption is already processing or completed. Refresh the queue.",
     });
     try {
@@ -174,7 +172,7 @@ export const rewardsRouter = router({
       if (!upstream) throw new TRPCError({ code: "NOT_FOUND", message: "Twitch no longer has this redemption." });
       const finalStatus = upstream.isFulfilled ? "fulfilled" : upstream.isCanceled ? "canceled" : null;
       if (finalStatus) {
-        await completeRedemption(redemption.redemptionId, "sent", finalStatus);
+        await completeRedemption(redemption.redemptionId, "sent", finalStatus, claim);
         if (finalStatus !== input.status) throw new TRPCError({ code: "CONFLICT", message: "Twitch already completed this redemption with another status. The queue was updated." });
       } else {
         const updated = await client.api.channelPoints.updateRedemptionStatusByIds(client.userId, redemption.rewardId,
@@ -182,12 +180,11 @@ export const rewardsRouter = router({
         if (!updated.some((row) => row.id === redemption.redemptionId && (input.status === "fulfilled" ? row.isFulfilled : row.isCanceled))) {
           throw new Error("Twitch did not confirm the requested redemption status");
         }
-        await client.flush();
-        await completeRedemption(redemption.redemptionId, "sent", input.status);
+        await completeRedemption(redemption.redemptionId, "sent", input.status, claim);
       }
     } catch (error) {
       // An ambiguous provider failure must never requeue the bot action automatically.
-      await completeRedemption(redemption.redemptionId, "failed");
+      await completeRedemption(redemption.redemptionId, "failed", undefined, claim);
       throw error;
     }
     return { ok: true };

@@ -23,56 +23,25 @@ services:
       - ./packages/twitch/src:/app/packages/twitch/src
 
   discord:
-    build:
-      target: dependencies
-    command: ["bun", "apps/discord/src/index.ts"]
-    environment:
-      NODE_ENV: development
     develop:
       watch:
-        - action: sync+restart
-          path: ./apps/discord/src
-          target: /app/apps/discord/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/core/src
-          target: /app/packages/core/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/db/src
-          target: /app/packages/db/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/env/src
-          target: /app/packages/env/src
-          initial_sync: true
+        - action: rebuild
+          path: ./workers/discord
+        - action: rebuild
+          path: ./workers/common
+        - action: rebuild
+          path: ./Cargo.toml
+        - action: rebuild
+          path: ./Cargo.lock
 
   twitch:
-    build:
-      target: dependencies
-    command: ["bun", "apps/twitch/src/index.ts"]
-    environment:
-      NODE_ENV: development
-      PORT: "3003"
     develop:
       watch:
-        - action: sync+restart
-          path: ./apps/twitch/src
-          target: /app/apps/twitch/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/core/src
-          target: /app/packages/core/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/twitch/src
-          target: /app/packages/twitch/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/db/src
-          target: /app/packages/db/src
-          initial_sync: true
-        - action: sync+restart
-          path: ./packages/env/src
-          target: /app/packages/env/src
-          initial_sync: true
+        - action: rebuild
+          path: ./workers/twitch
+        - action: rebuild
+          path: ./workers/common
+        - action: rebuild
+          path: ./Cargo.toml
+        - action: rebuild
+          path: ./Cargo.lock

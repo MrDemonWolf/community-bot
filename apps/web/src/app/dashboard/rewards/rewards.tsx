@@ -32,7 +32,7 @@ export default function Rewards() {
   const error = configure.error || refresh.error || create.error || resolve.error;
   return <>
     <PageHeading title="Channel points"
-      description={admin ? "Review pending redemptions, create Twitch rewards and set chat replies." : "Review pending redemptions and see the rewards available to viewers."}
+      description={admin ? "Create rewards and review redemptions on the primary Twitch channel." : "Review the primary Twitch channel’s rewards and pending redemptions."}
       actions={ready && manage && <button className="button" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
         {refresh.isPending && <InlineSpinner />}{refresh.isPending ? "Refreshing…" : "Refresh from Twitch"}
       </button>} />
@@ -59,7 +59,7 @@ export default function Rewards() {
           {configure.isPending ? "Enabling…" : "Enable reward connection"}
         </button> : <>
           {data.twitchAppConfigured
-            ? <a className="button primary" href="/api/twitch/connect/broadcaster">{data.authorized ? "Review creator authorization" : "Authorize rewards on Twitch"}</a>
+            ? <a className="button primary" href="/api/twitch/connect/broadcaster?returnTo=rewards">{data.authorized ? "Review creator authorization" : "Authorize rewards on Twitch"}</a>
             : <Link className="button primary" href="/dashboard/settings#twitch-connection">Set up Twitch</Link>}
           <button className="button" disabled={configure.isPending} onClick={() => configure.mutate({ enabled: false })}>
             {configure.isPending ? "Disabling…" : "Disable reward connection"}

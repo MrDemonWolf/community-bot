@@ -11,8 +11,8 @@ describe("shared features", () => {
     expect(featureConfig("uptime", states, "twitch")).toEqual({ cooldownSeconds: 7 });
   });
   test("creator scopes follow enabled features", () => {
-    expect(twitchCreatorScopes({ channelPointsEnabled: false, permissionSyncTwitch: false })).toEqual([]);
-    expect(twitchCreatorScopes({ channelPointsEnabled: true, permissionSyncTwitch: false })).toEqual(["channel:manage:redemptions"]);
+    expect(twitchCreatorScopes({ channelPointsEnabled: false, permissionSyncTwitch: false })).toEqual(["channel:bot"]);
+    expect(twitchCreatorScopes({ channelPointsEnabled: true, permissionSyncTwitch: false })).toEqual(["channel:bot", "channel:manage:redemptions"]);
   });
   test("both adapters share the same public command behavior", async () => {
     for (const platform of ["twitch", "discord"] as const) {

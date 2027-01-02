@@ -1,7 +1,6 @@
 x-bot-environment: &bot-environment
   DATABASE_URL: postgresql://community_bot:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/community_bot
   APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY}
-  NODE_ENV: production
 
 x-app-environment: &app-environment
   <<: *bot-environment
@@ -49,6 +48,14 @@ services:
 
   web:
     <<: *app
+    environment:
+      <<: *app-environment
+      DISCORD_LOGIN_CLIENT_ID: ${DISCORD_LOGIN_CLIENT_ID:-}
+      DISCORD_LOGIN_CLIENT_SECRET: ${DISCORD_LOGIN_CLIENT_SECRET:-}
+      TWITCH_LOGIN_CLIENT_ID: ${TWITCH_LOGIN_CLIENT_ID:-}
+      TWITCH_LOGIN_CLIENT_SECRET: ${TWITCH_LOGIN_CLIENT_SECRET:-}
+      LEGAL_OPERATOR_NAME: ${LEGAL_OPERATOR_NAME:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
     build:
       context: .
       target: web

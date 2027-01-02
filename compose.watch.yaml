@@ -1,0 +1,24 @@
+services:
+  discord:
+    develop:
+      watch:
+        - action: rebuild
+          path: ./workers/discord
+        - action: rebuild
+          path: ./workers/common
+        - action: rebuild
+          path: ./Cargo.toml
+        - action: rebuild
+          path: ./Cargo.lock
+
+  twitch:
+    develop:
+      watch:
+        - action: rebuild
+          path: ./workers/twitch
+        - action: rebuild
+          path: ./workers/common
+        - action: rebuild
+          path: ./Cargo.toml
+        - action: rebuild
+          path: ./Cargo.lock

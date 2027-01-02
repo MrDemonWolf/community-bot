@@ -32,7 +32,6 @@ export default function SetupWizard() {
       onSuccess: async () => {
         await queryClient.invalidateQueries();
         router.push("/dashboard");
-        router.refresh();
       },
     }),
   );
@@ -90,7 +89,7 @@ export default function SetupWizard() {
               <>
                 <span className="eyebrow">OPTIONAL CONNECTION</span>
                 <h2>Meet your Twitch accounts</h2>
-                <TwitchSettings settings={settings} />
+                <TwitchSettings settings={settings} fromSetup />
               </>
             )}
           </section>

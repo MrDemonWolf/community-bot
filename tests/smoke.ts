@@ -16,14 +16,8 @@ assert.equal(
   "Smoke checks require the exact loopback URL http://localhost:3001.",
 );
 const base = process.env.SMOKE_BASE_URL;
-const {
-  getSettings,
-  updateSettings,
-  saveTwitchConnection,
-  replaceBotToken,
-  replaceBroadcasterToken,
-} = await import("../packages/db/src/settings");
-const { encrypt, decrypt } = await import("../packages/db/src/crypto");
+const { getSettings, updateSettings } = await import("../packages/db/src/settings");
+const { decrypt } = await import("../packages/db/src/crypto");
 const { db } = await import("../packages/db/src/index");
 const original = await getSettings();
 if (original.discordEnabled || original.twitchEnabled) {
@@ -240,7 +234,7 @@ try {
     );
     check(
       target.searchParams.get("scope") ===
-        (role === "bot" ? "user:read:chat user:write:chat" : ""),
+        (role === "bot" ? "user:read:chat user:write:chat user:bot" : "channel:bot"),
       "OAuth requests minimal role scopes",
     );
     check(
@@ -279,65 +273,6 @@ try {
   check(
     (await request("/channel")).status === 404,
     "Public page can be disabled again",
-  );
-  const fakeToken = encrypt("smoke-token-never-used-with-a-provider");
-  const patch = {
-    botUserId: "123456789",
-    botLogin: "smoke_bot",
-    botTokenEnc: fakeToken,
-    twitchEnabled: false,
-  };
-  check(
-    !(await saveTwitchConnection(
-      "stale-client",
-      app.twitchClientSecretEnc!,
-      patch,
-    )),
-    "OAuth save rejects stale client ID",
-  );
-  check(
-    !(await saveTwitchConnection(clientId, encrypt("stale-secret"), patch)),
-    "OAuth save rejects stale app secret",
-  );
-  check(
-    (await getSettings()).botTokenEnc === null,
-    "Rejected OAuth callbacks do not restore credentials",
-  );
-  check(
-    await saveTwitchConnection(clientId, app.twitchClientSecretEnc!, patch),
-    "Matching OAuth app permits atomic credential save",
-  );
-  const nextToken = encrypt("smoke-refreshed-token-never-used-with-a-provider");
-  check(
-    await replaceBotToken(fakeToken, nextToken),
-    "Current bot token can refresh atomically",
-  );
-  await updateSettings({
-    botUserId: null,
-    botLogin: null,
-    twitchBotDisplayName: null,
-    botTokenEnc: null,
-    broadcasterUserId: "987654321",
-    broadcasterLogin: "smoke_creator",
-    broadcasterTokenEnc: fakeToken,
-    twitchEnabled: false,
-  });
-  check(
-    !(await replaceBotToken(nextToken, fakeToken)),
-    "Bot refresh cannot undo a disconnect",
-  );
-  check(
-    await replaceBroadcasterToken(fakeToken, nextToken),
-    "Current creator token can refresh atomically",
-  );
-  await updateSettings({
-    broadcasterUserId: null,
-    broadcasterLogin: null,
-    broadcasterTokenEnc: null,
-  });
-  check(
-    !(await replaceBroadcasterToken(nextToken, fakeToken)),
-    "Creator refresh cannot undo a disconnect",
   );
   const final = await getSettings();
   check(

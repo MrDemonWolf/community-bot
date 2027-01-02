@@ -314,7 +314,7 @@ test("creator completes setup, saves private configuration and controls features
   await expect(page.getByLabel("Dashboard role")).toHaveValue("subscriber");
   await page.getByRole("button", { name: "Add Twitch starter mappings" }).click();
   await expect(page.getByText("Twitch starter mappings saved.", { exact: false })).toBeVisible();
-  expect(await page.getByRole("button", { name: "Remove mapping" }).count()).toBe(4);
+  expect(await page.getByRole("button", { name: "Remove mapping" }).count()).toBe(3);
   await desktopNav.getByRole("link", { name: "Channel points", exact: true }).click();
   await expect(page.getByRole("button", { name: "Create reward", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enable reward connection" })).toBeEnabled();
@@ -483,8 +483,9 @@ test("mobile setup and desktop manage Twitch commands and timers without exposin
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("article", { name })).toHaveCount(0);
   };
-  await page.goto("/dashboard/features");
-  await section("Commands").click();
+  const quickLinks = page.getByRole("navigation", { name: "Workspace tools" });
+  await expect(quickLinks.getByRole("link", { name: "Twitch timers" })).toHaveAttribute("href", "/dashboard/features?tab=timers");
+  await quickLinks.getByRole("link", { name: "Twitch commands" }).click();
   await expect(section("Commands")).toHaveAttribute("aria-current", "page");
   await button("Add command").press("Enter");
   const name = dialog.getByLabel("Command name", { exact: true });
@@ -605,6 +606,49 @@ test("reward queue shows requests first and explains unavailable actions", async
   }
 });
 
+test("mobile setup keeps Twitch tools scoped to the selected channel", async ({ page }) => {
+  await login(page);
+  const channel = { id: "294815", login: "secondary_fixture", enabled: false, muted: false, authorized: false };
+  await page.route(/\/api\/trpc\/.*(?:targets\.list|twitchChat\.list)/, async (route) => {
+    const url = new URL(route.request().url());
+    const procedures = url.pathname.split("/").pop()!.split(",");
+    const inputs = JSON.parse(url.searchParams.get("input") || "{}");
+    const response = await route.fetch();
+    const json = await response.json();
+    const rows = Array.isArray(json) ? json : [json];
+    const targetsIndex = procedures.indexOf("targets.list");
+    const chatIndex = procedures.indexOf("twitchChat.list");
+    if (targetsIndex !== -1) rows[targetsIndex] = { result: { data: {
+      twitch: { primary: { id: "265778", login: "primary_fixture" }, channels: [channel] },
+      discord: { primaryId: null, guilds: [] },
+    } } };
+    if (chatIndex !== -1 && inputs[chatIndex]?.channelId === channel.id) rows[chatIndex] = { result: { data: { items: [], prefix: "!" } } };
+    await route.fulfill({ response, status: 200, json: Array.isArray(json) ? rows : rows[0] });
+  });
+  await page.goto("/dashboard/settings#twitch-channels");
+  const settings = page.getByRole("region", { name: "Twitch channels" });
+  await expect(settings.getByText("Waiting for broadcaster authorization")).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Enable channel" })).toBeDisabled();
+  await expect(settings.getByLabel("Broadcaster authorization link")).toHaveValue(new RegExp(`/api/twitch/channel/${channel.id}$`));
+  await settings.getByRole("button", { name: "Remove channel" }).click();
+  const dialog = page.getByRole("dialog", { name: `Remove #${channel.login}?` });
+  await expect(dialog).toContainText("permanently deletes the channel’s commands and timers");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await settings.getByRole("link", { name: "Commands" }).click();
+  const selector = page.getByRole("combobox", { name: "Twitch channel", exact: true });
+  await expect(selector).toHaveValue(channel.id);
+  await expect(page.getByRole("button", { name: "Add command" })).toBeEnabled();
+  await page.getByRole("link", { name: "Timers", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`tab=timers&channel=${channel.id}$`));
+  await expect(page.getByRole("button", { name: "Add timer" })).toBeEnabled();
+  await selector.selectOption("");
+  await expect(page).toHaveURL(/tab=timers$/);
+  await page.goto("/dashboard/features?tab=commands&channel=294816");
+  await expect(page.getByRole("link", { name: "Open the primary channel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add command" })).toHaveCount(0);
+});
+
 test("appearance follows the system and remembers explicit themes without runtime errors", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -713,6 +757,8 @@ test("appearance follows the system and remembers explicit themes without runtim
 });
 
 test("mobile setup, feature, access and reward pages remain usable", async ({ page, context }, info) => {
+  // The two-width screenshot matrix needs extra time on two-core runners.
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   const paths = ["/dashboard", "/setup", "/dashboard/features", "/access", "/dashboard/access", "/dashboard/rewards", "/dashboard/settings", "/privacy", "/terms"];
@@ -935,7 +981,8 @@ test("mobile setup navigation keeps settings drafts through rotation and desktop
   const tabs = page.getByRole("navigation", { name: "Primary navigation" });
   const more = tabs.getByRole("button", { name: "More" });
   const menu = page.getByRole("dialog", { name: "More" });
-  const openMenu = () => info.project.name === "mobile-webkit" ? more.tap() : more.click();
+  const touch = info.project.name === "mobile-webkit";
+  const openMenu = () => touch ? more.tap() : more.click();
   await openMenu();
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 844, height: 390 });
@@ -975,7 +1022,18 @@ test("mobile setup navigation keeps settings drafts through rotation and desktop
   await expect(picker).toBeHidden();
   const sidebar = page.getByRole("navigation", { name: "Main navigation" });
   await expect(sidebar.getByRole("link", { name: "Preferences" })).toHaveAttribute("aria-current", "location");
-  await expect(sidebar.getByRole("link", { name: "My accounts" })).toBeInViewport({ ratio: 1 });
+  const accounts = sidebar.getByRole("link", { name: "My accounts", exact: true });
+  await expect(accounts).toBeInViewport({ ratio: 1 });
+  const channels = sidebar.getByRole("link", { name: "Twitch channels", exact: true });
+  // The touch project inherits platform keyboard preferences for tabbing to links.
+  if (touch) await channels.focus();
+  else {
+    await sidebar.getByRole("link", { name: "Discord announcements", exact: true }).focus();
+    await page.keyboard.press("Tab");
+  }
+  await expect(channels).toBeFocused();
+  await expect(channels).toBeInViewport({ ratio: 1 });
+  await expect(accounts).toBeInViewport({ ratio: 1 });
   await expect(name).toHaveValue("Unsaved rotation check");
 });
 

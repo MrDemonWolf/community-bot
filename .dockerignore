@@ -9,6 +9,7 @@
 !.git/refs/heads/
 !.git/refs/heads/**
 **/node_modules
+target/
 **/.next
 **/dist
 **/out

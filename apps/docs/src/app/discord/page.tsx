@@ -23,6 +23,13 @@ export default function Discord() {
     <ol><li>Open the dashboard and choose <strong>Join</strong> on Discord.</li><li>Wait for a fresh connected heartbeat.</li><li>Look at the bot in your server and check its chosen status and activity.</li></ol>
     <p className="result"><strong>Done when:</strong> Community Bot reports connected and Discord shows the presence you selected. Presence changes can take a few seconds.</p>
     <div className="callout"><p><strong>Keep the default access.</strong> The worker uses only the nonprivileged Guilds intent. Its own status does not need privileged Presence, Server Members, or Message Content access. This simple bot does not need higher limits or extra privileged-intent approval.</p></div>
+    <h2>Choose going-live announcement channels</h2>
+    <ol><li>Invite the same bot to each Discord server where you want to announce the primary Twitch stream. In each destination channel, give the bot permission to view the channel and send messages.</li>
+      <li>Open <strong>Settings → Discord announcements</strong>. Choose <strong>Add primary server</strong> or copy another server ID into <strong>Add Discord server</strong>.</li>
+      <li>Select a server. If paused, choose <strong>Enable server</strong>. Pick a text or announcement channel. Choose <strong>Enable announcements</strong>.</li>
+      <li>At your next planned stream, check for a single message in each destination. Pause the server or choose <strong>Stop announcements</strong> beside a channel to stop future posts there.</li></ol>
+    <p>Presence applies across servers. Each announcement goes only to the selected channels, without role mentions. If the primary Twitch channel is already live, enabling a destination can post immediately. Check the destination before posting manually if delivery is uncertain.</p>
+    <p>Keep your existing Discord bots running. If another bot sends the same announcement, pick one sender for that destination.</p>
     <h2>Pause without removing it</h2>
     <p><strong>Leave</strong> disconnects the worker. It does not kick the bot out of the server or erase credentials. Choose Join to reconnect. Run only one worker per bot token.</p>
     <h2>If something gets stuck</h2>

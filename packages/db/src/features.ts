@@ -85,16 +85,24 @@ export async function getPermissionMappings() {
   return db.select().from(permissionMapping);
 }
 
-export async function upsertPermissionMapping(input: Omit<typeof permissionMapping.$inferInsert, "createdAt" | "updatedAt">) {
+function localModeratorMapping(provider: typeof permissionMapping.$inferSelect.provider) {
+  return and(eq(permissionMapping.provider, provider), eq(permissionMapping.role, "moderator"), eq(permissionMapping.scopes, [provider]));
+}
+
+export async function upsertPermissionMapping(input: Omit<typeof permissionMapping.$inferInsert, "createdAt" | "updatedAt">, localModeratorOnly = false) {
   const [row] = await db.insert(permissionMapping).values(input).onConflictDoUpdate({
     target: [permissionMapping.provider, permissionMapping.sourceRoleId, permissionMapping.role],
     set: { scopes: input.scopes ?? [], updatedAt: new Date() },
+    setWhere: localModeratorOnly ? localModeratorMapping(input.provider) : undefined,
   }).returning();
-  return row!;
+  return row;
 }
 
-export async function deletePermissionMapping(id: string) {
-  await db.delete(permissionMapping).where(eq(permissionMapping.id, id));
+export async function deletePermissionMapping(id: string, localModeratorProvider?: typeof permissionMapping.$inferSelect.provider) {
+  const [row] = await db.delete(permissionMapping).where(and(
+    eq(permissionMapping.id, id), localModeratorProvider ? localModeratorMapping(localModeratorProvider) : undefined,
+  )).returning({ id: permissionMapping.id });
+  return Boolean(row);
 }
 
 export async function getRewardConfigs() {
@@ -128,8 +136,9 @@ export async function claimManualRedemption(redemptionId: string, broadcasterId:
     // Share the worker's processing state; sent/failed actions remain manually resolvable without resending chat.
     const [row] = await tx.select().from(redemption).where(and(eq(redemption.redemptionId, redemptionId), eq(redemption.broadcasterId, broadcasterId))).for("update");
     if (!row || row.status !== "pending" || row.actionState === "processing") return null;
-    await tx.update(redemption).set({ actionState: "processing" }).where(eq(redemption.redemptionId, redemptionId));
-    return row;
+    const claimedAt = new Date();
+    await tx.update(redemption).set({ actionState: "processing", handledAt: claimedAt }).where(eq(redemption.redemptionId, redemptionId));
+    return { broadcasterId, claimedAt };
   });
 }
 
@@ -154,9 +163,14 @@ export async function claimRedemption(redemptionId: string) {
   return row ?? null;
 }
 
-export async function completeRedemption(redemptionId: string, actionState: "sent" | "failed", status?: "pending" | "fulfilled" | "canceled") {
+export async function completeRedemption(
+  redemptionId: string, actionState: "sent" | "failed", status?: "pending" | "fulfilled" | "canceled",
+  claim?: { broadcasterId: string; claimedAt: Date },
+) {
   const [row] = await db.update(redemption).set({ actionState, ...(status ? { status } : {}), handledAt: new Date() }).where(and(
     eq(redemption.redemptionId, redemptionId), eq(redemption.actionState, "processing"),
+    claim && eq(redemption.broadcasterId, claim.broadcasterId),
+    claim && eq(redemption.handledAt, claim.claimedAt),
   )).returning();
   return row ?? null;
 }

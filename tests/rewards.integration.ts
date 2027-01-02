@@ -4,7 +4,10 @@ import { mock } from "bun:test";
 
 assert.equal(process.env.REWARDS_TEST, "true", "Set REWARDS_TEST=true only against the disposable development database.");
 assert.equal(process.env.NODE_ENV, "development");
+const ownerEmail = `reward-owner-${randomUUID()}@example.invalid`;
+process.env.OWNER_EMAIL = ownerEmail;
 const { db } = await import("../packages/db/src/index");
+const { user, account } = await import("../packages/db/src/schema/auth");
 const { getSettings, updateSettings } = await import("../packages/db/src/settings");
 const { getFeatureConfigs, setFeatureConfig, getRewardConfigs, getRedemptions, recordRedemption, claimRedemption, completeRedemption } = await import("../packages/db/src/features");
 const { encrypt } = await import("../packages/db/src/crypto");
@@ -48,13 +51,16 @@ mock.module("@community-bot/twitch", () => ({
 }));
 const { appRouter } = await import("../packages/api/src/routers/index");
 const now = new Date();
-const actor = { id: randomUUID(), email: process.env.OWNER_EMAIL ?? "dev@localhost", emailVerified: true, name: "Fixture owner", image: null, createdAt: now, updatedAt: now };
+const actor = { id: randomUUID(), email: ownerEmail, emailVerified: true, name: "Fixture owner", image: null, createdAt: now, updatedAt: now };
 const session = { id: randomUUID(), userId: actor.id, token: "fixture-session", expiresAt: new Date(Date.now() + 3600000), createdAt: now, updatedAt: now, ipAddress: null, userAgent: null };
 const caller = appRouter.createCaller({ db, session: { session, user: actor } });
 let checks = 0;
 const check = (value: unknown, message: string) => { assert.ok(value, message); checks++; };
 
 try {
+  const ownerAccountId = randomUUID();
+  await db.insert(user).values(actor);
+  await db.insert(account).values({ id: ownerAccountId, providerId: "google", accountId: ownerAccountId, userId: actor.id, updatedAt: now });
   await updateSettings({ channelPointsEnabled: true, twitchEnabled: false, discordEnabled: false,
     twitchClientId: "fixturerewards123", twitchClientSecretEnc: encrypt("fixture-secret"),
     broadcasterUserId: "999", broadcasterLogin: "fixturecreator", channelName: "fixturecreator",
@@ -94,6 +100,7 @@ try {
   try {
     await db.$client.query("DELETE FROM redemption WHERE redemption_id = ANY($1::text[])", [redemptionIds]);
     await db.$client.query("DELETE FROM reward_config WHERE reward_id = ANY($1::text[])", [[ownedId, foreignId, createdId]]);
+    await db.$client.query('DELETE FROM "user" WHERE id = $1', [actor.id]);
     if (originalFeature) await setFeatureConfig("twitch.channel-points", originalFeature);
     else await db.$client.query("DELETE FROM feature_config WHERE feature_id = $1", ["twitch.channel-points"]);
     const { id: _id, createdAt: _created, updatedAt: _updated, ...restore } = original;
